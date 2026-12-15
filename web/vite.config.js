@@ -8,6 +8,7 @@ export default defineConfig({
     proxy: {
       "/uploads": "http://localhost:4000",
       "/api": "http://localhost:4000",
+      "/sitemap.xml": "http://localhost:4000",
     },
   },
 });

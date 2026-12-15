@@ -45,6 +45,11 @@ const copied = ref(false);
 let redirectTimer = null;
 
 onMounted(async () => {
+  const robotsMeta = document.createElement("meta");
+  robotsMeta.name = "robots";
+  robotsMeta.content = "noindex, nofollow";
+  document.head.appendChild(robotsMeta);
+
   const adId = route.params.adId;
   let data = null;
   try {

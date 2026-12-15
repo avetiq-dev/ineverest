@@ -5,6 +5,7 @@ import { t } from "../i18n";
 import { getArticle } from "../lib/api";
 import AdSlot from "../components/AdSlot.vue";
 import ArticleImage from "../components/ArticleImage.vue";
+import { useSeoMeta, SITE_URL } from "../lib/seo";
 
 const route = useRoute();
 const locale = computed(() => route.params.locale);
@@ -25,6 +26,32 @@ watch(
 );
 
 const createdAtDate = computed(() => (article.value ? new Date(article.value.createdAt) : null));
+
+useSeoMeta({
+  title: () => article.value?.title ?? "",
+  description: () => article.value?.intro ?? "",
+  path: () => `/article/${slug.value}`,
+  image: () => (article.value?.showImages ? article.value?.images?.cover : null),
+  type: "article",
+  noindex: () => notFound.value,
+  jsonLd: () =>
+    article.value
+      ? {
+          "@context": "https://schema.org",
+          "@type": "Article",
+          headline: article.value.title,
+          description: article.value.intro,
+          image:
+            article.value.showImages && article.value.images?.cover
+              ? [`${SITE_URL}${article.value.images.cover}`]
+              : undefined,
+          datePublished: article.value.createdAt,
+          mainEntityOfPage: `${SITE_URL}/${locale.value}/article/${slug.value}`,
+          author: { "@type": "Organization", name: "InEverest" },
+          publisher: { "@type": "Organization", name: "InEverest" },
+        }
+      : null,
+});
 </script>
 
 <template>

@@ -5,11 +5,24 @@ import { t } from "../i18n";
 import { getArticles, getCategories } from "../lib/api";
 import ArticleCard from "../components/ArticleCard.vue";
 import AdSlot from "../components/AdSlot.vue";
+import { useSeoMeta, SITE_URL } from "../lib/seo";
 
 const route = useRoute();
 const locale = computed(() => route.params.locale);
 const articles = ref(null);
 const categoriesById = ref({});
+
+useSeoMeta({
+  title: () => t(locale.value, "seo_home_title"),
+  description: () => t(locale.value, "seo_home_description"),
+  path: "",
+  jsonLd: () => ({
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: t(locale.value, "siteName"),
+    url: `${SITE_URL}/${locale.value}`,
+  }),
+});
 
 watch(
   locale,

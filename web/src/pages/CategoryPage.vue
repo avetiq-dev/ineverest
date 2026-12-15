@@ -5,6 +5,7 @@ import { t } from "../i18n";
 import { getArticles, getCategories } from "../lib/api";
 import ArticleCard from "../components/ArticleCard.vue";
 import AdSlot from "../components/AdSlot.vue";
+import { useSeoMeta } from "../lib/seo";
 
 const route = useRoute();
 const locale = computed(() => route.params.locale);
@@ -22,6 +23,12 @@ watch(
   },
   { immediate: true }
 );
+
+useSeoMeta({
+  title: () => categoryName.value,
+  description: () => t(locale.value, "seo_category_description").replace("{category}", categoryName.value),
+  path: () => `/category/${slug.value}`,
+});
 </script>
 
 <template>
