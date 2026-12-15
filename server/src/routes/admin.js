@@ -1,0 +1,199 @@
+import { Router } from "express";
+import multer from "multer";
+import path from "path";
+import fs from "fs";
+import { createId } from "@paralleldrive/cuid2";
+import { pool } from "../db/pool.js";
+import { requireAuth } from "../middleware/auth.js";
+import { createSessionToken, checkCredentials, SESSION_COOKIE_NAME } from "../lib/token.js";
+
+export const adminRouter = Router();
+
+const uploadsDir = path.resolve(process.env.UPLOADS_DIR || "./uploads");
+fs.mkdirSync(path.join(uploadsDir, "ads"), { recursive: true });
+
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, path.join(uploadsDir, "ads")),
+  filename: (_req, file, cb) => cb(null, `${createId()}${path.extname(file.originalname)}`),
+});
+const upload = multer({ storage, limits: { fileSize: 8 * 1024 * 1024 } });
+
+// --- Auth ----------------------------------------------------------------
+
+adminRouter.post("/login", (req, res) => {
+  const { username, password } = req.body || {};
+  if (!checkCredentials(username, password)) {
+    return res.status(401).json({ error: "Invalid credentials" });
+  }
+  const token = createSessionToken(username);
+  res.cookie(SESSION_COOKIE_NAME, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    maxAge: 1000 * 60 * 60 * 24 * 30,
+  });
+  res.json({ ok: true });
+});
+
+adminRouter.post("/logout", (_req, res) => {
+  res.clearCookie(SESSION_COOKIE_NAME);
+  res.json({ ok: true });
+});
+
+adminRouter.get("/me", requireAuth, (_req, res) => res.json({ ok: true }));
+
+adminRouter.use(requireAuth);
+
+// --- Categories ------------------------------------------------------------
+
+adminRouter.get("/categories", async (_req, res) => {
+  const [rows] = await pool.query("SELECT * FROM Category ORDER BY createdAt ASC");
+  res.json(rows);
+});
+
+adminRouter.post("/categories", async (req, res) => {
+  const { slug, translations } = req.body || {};
+  if (!slug || !translations) return res.status(400).json({ error: "slug and translations are required" });
+  const id = createId();
+  await pool.query("INSERT INTO Category (id, slug, translations) VALUES (?, ?, ?)", [id, slug, JSON.stringify(translations)]);
+  res.json({ id, slug, translations });
+});
+
+adminRouter.put("/categories/:id", async (req, res) => {
+  const { slug, translations } = req.body || {};
+  await pool.query("UPDATE Category SET slug = ?, translations = ? WHERE id = ?", [slug, JSON.stringify(translations), req.params.id]);
+  res.json({ ok: true });
+});
+
+adminRouter.delete("/categories/:id", async (req, res) => {
+  await pool.query("DELETE FROM Category WHERE id = ?", [req.params.id]);
+  res.json({ ok: true });
+});
+
+// --- Articles --------------------------------------------------------------
+
+adminRouter.get("/articles", async (_req, res) => {
+  const [rows] = await pool.query("SELECT * FROM Article ORDER BY createdAt DESC");
+  res.json(rows);
+});
+
+adminRouter.get("/articles/:id", async (req, res) => {
+  const [rows] = await pool.query("SELECT * FROM Article WHERE id = ? LIMIT 1", [req.params.id]);
+  if (!rows[0]) return res.status(404).json({ error: "Not found" });
+  res.json(rows[0]);
+});
+
+adminRouter.post("/articles", async (req, res) => {
+  const { slug, categoryId, content, published = true, showImages = false } = req.body || {};
+  if (!slug || !categoryId || !content) return res.status(400).json({ error: "slug, categoryId and content are required" });
+  const id = createId();
+  await pool.query(
+    "INSERT INTO Article (id, slug, categoryId, content, published, showImages) VALUES (?, ?, ?, ?, ?, ?)",
+    [id, slug, categoryId, JSON.stringify(content), !!published, !!showImages]
+  );
+  res.json({ id });
+});
+
+adminRouter.put("/articles/:id", async (req, res) => {
+  const { slug, categoryId, content, published, showImages } = req.body || {};
+  await pool.query(
+    "UPDATE Article SET slug = ?, categoryId = ?, content = ?, published = ?, showImages = ? WHERE id = ?",
+    [slug, categoryId, JSON.stringify(content), !!published, !!showImages, req.params.id]
+  );
+  res.json({ ok: true });
+});
+
+adminRouter.delete("/articles/:id", async (req, res) => {
+  await pool.query("DELETE FROM Article WHERE id = ?", [req.params.id]);
+  res.json({ ok: true });
+});
+
+// --- Ads ---------------------------------------------------------------
+
+adminRouter.get("/ads", async (_req, res) => {
+  const [rows] = await pool.query("SELECT * FROM Ad ORDER BY createdAt DESC");
+  res.json(rows);
+});
+
+adminRouter.post("/ads/upload", upload.single("image"), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: "image file is required" });
+  res.json({ imageUrl: `/uploads/ads/${req.file.filename}` });
+});
+
+adminRouter.post("/ads", async (req, res) => {
+  const { imageUrl, partnerUrl, placement, aspectRatio, active = true } = req.body || {};
+  if (!imageUrl || !partnerUrl || !placement || !aspectRatio) {
+    return res.status(400).json({ error: "imageUrl, partnerUrl, placement and aspectRatio are required" });
+  }
+  const id = createId();
+  await pool.query(
+    "INSERT INTO Ad (id, imageUrl, partnerUrl, placement, aspectRatio, active) VALUES (?, ?, ?, ?, ?, ?)",
+    [id, imageUrl, partnerUrl, placement, aspectRatio, !!active]
+  );
+  res.json({ id });
+});
+
+adminRouter.put("/ads/:id", async (req, res) => {
+  const { imageUrl, partnerUrl, placement, aspectRatio, active } = req.body || {};
+  await pool.query(
+    "UPDATE Ad SET imageUrl = ?, partnerUrl = ?, placement = ?, aspectRatio = ?, active = ? WHERE id = ?",
+    [imageUrl, partnerUrl, placement, aspectRatio, !!active, req.params.id]
+  );
+  res.json({ ok: true });
+});
+
+adminRouter.delete("/ads/:id", async (req, res) => {
+  await pool.query("DELETE FROM Ad WHERE id = ?", [req.params.id]);
+  res.json({ ok: true });
+});
+
+// --- Settings ------------------------------------------------------------
+
+adminRouter.get("/settings", async (_req, res) => {
+  const [rows] = await pool.query("SELECT rewardedDelaySeconds, rewardedScrollPercent FROM Setting WHERE id = 'singleton' LIMIT 1");
+  res.json(rows[0] ?? { rewardedDelaySeconds: 5, rewardedScrollPercent: 50 });
+});
+
+adminRouter.put("/settings", async (req, res) => {
+  const { rewardedDelaySeconds, rewardedScrollPercent } = req.body || {};
+  if (typeof rewardedDelaySeconds !== "number" || rewardedDelaySeconds < 0) {
+    return res.status(400).json({ error: "rewardedDelaySeconds must be a non-negative number" });
+  }
+  if (typeof rewardedScrollPercent !== "number" || rewardedScrollPercent < 0 || rewardedScrollPercent > 100) {
+    return res.status(400).json({ error: "rewardedScrollPercent must be between 0 and 100" });
+  }
+  await pool.query(
+    "UPDATE Setting SET rewardedDelaySeconds = ?, rewardedScrollPercent = ? WHERE id = 'singleton'",
+    [rewardedDelaySeconds, rewardedScrollPercent]
+  );
+  res.json({ ok: true });
+});
+
+// --- Stats / clicks -----------------------------------------------------
+
+adminRouter.get("/stats", async (_req, res) => {
+  const [[{ totalVisits }]] = await pool.query("SELECT COUNT(*) AS totalVisits FROM Visit");
+  const [[{ uniqueVisitors }]] = await pool.query("SELECT COUNT(DISTINCT visitorId) AS uniqueVisitors FROM Visit");
+  const [byCountry] = await pool.query("SELECT country AS name, COUNT(*) AS count FROM Visit GROUP BY country ORDER BY count DESC");
+  const [byBrowser] = await pool.query("SELECT browser AS name, COUNT(*) AS count FROM Visit GROUP BY browser ORDER BY count DESC");
+  const [byDevice] = await pool.query("SELECT deviceType AS name, COUNT(*) AS count FROM Visit GROUP BY deviceType ORDER BY count DESC");
+  const [recentVisits] = await pool.query("SELECT * FROM Visit ORDER BY createdAt DESC LIMIT 25");
+  const [visitsByDay] = await pool.query(
+    `SELECT DATE(createdAt) AS date, COUNT(*) AS count FROM Visit
+     WHERE createdAt >= (CURDATE() - INTERVAL 13 DAY)
+     GROUP BY DATE(createdAt) ORDER BY date ASC`
+  );
+  res.json({ totalVisits, uniqueVisitors, byCountry, byBrowser, byDevice, recentVisits, visitsByDay });
+});
+
+adminRouter.get("/clicks", async (req, res) => {
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const pageSize = 50;
+  const [[{ total }]] = await pool.query("SELECT COUNT(*) AS total FROM AdClick");
+  const [rows] = await pool.query(
+    `SELECT ac.*, a.imageUrl, a.partnerUrl, a.placement AS adPlacement FROM AdClick ac
+     LEFT JOIN Ad a ON a.id = ac.adId
+     ORDER BY ac.createdAt DESC LIMIT ? OFFSET ?`,
+    [pageSize, (page - 1) * pageSize]
+  );
+  res.json({ rows, total, page, pageSize });
+});

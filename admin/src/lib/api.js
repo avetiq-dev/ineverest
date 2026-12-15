@@ -1,0 +1,68 @@
+const API_BASE = import.meta.env.VITE_API_BASE || "/api";
+
+export class ApiError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function request(path, { method = "GET", body, headers } = {}) {
+  const res = await fetch(`${API_BASE}/admin${path}`, {
+    method,
+    credentials: "include",
+    headers: body instanceof FormData ? headers : { "Content-Type": "application/json", ...headers },
+    body: body instanceof FormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+  if (res.status === 401) {
+    const err = new ApiError(401, "Unauthorized");
+    throw err;
+  }
+
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+    data = null;
+  }
+
+  if (!res.ok) {
+    throw new ApiError(res.status, data?.error || "Request failed");
+  }
+
+  return data;
+}
+
+export const api = {
+  login: (username, password) => request("/login", { method: "POST", body: { username, password } }),
+  logout: () => request("/logout", { method: "POST" }),
+  me: () => request("/me"),
+
+  getCategories: () => request("/categories"),
+  createCategory: (payload) => request("/categories", { method: "POST", body: payload }),
+  updateCategory: (id, payload) => request(`/categories/${id}`, { method: "PUT", body: payload }),
+  deleteCategory: (id) => request(`/categories/${id}`, { method: "DELETE" }),
+
+  getArticles: () => request("/articles"),
+  getArticle: (id) => request(`/articles/${id}`),
+  createArticle: (payload) => request("/articles", { method: "POST", body: payload }),
+  updateArticle: (id, payload) => request(`/articles/${id}`, { method: "PUT", body: payload }),
+  deleteArticle: (id) => request(`/articles/${id}`, { method: "DELETE" }),
+
+  getAds: () => request("/ads"),
+  uploadAdImage: (file) => {
+    const formData = new FormData();
+    formData.append("image", file);
+    return request("/ads/upload", { method: "POST", body: formData });
+  },
+  createAd: (payload) => request("/ads", { method: "POST", body: payload }),
+  updateAd: (id, payload) => request(`/ads/${id}`, { method: "PUT", body: payload }),
+  deleteAd: (id) => request(`/ads/${id}`, { method: "DELETE" }),
+
+  getSettings: () => request("/settings"),
+  updateSettings: (payload) => request("/settings", { method: "PUT", body: payload }),
+
+  getStats: () => request("/stats"),
+  getClicks: (page = 1) => request(`/clicks?page=${page}`),
+};
