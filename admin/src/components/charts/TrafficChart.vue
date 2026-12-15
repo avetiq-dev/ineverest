@@ -1,0 +1,169 @@
+<script setup>
+import { computed, ref } from "vue";
+import { Line } from "vue-chartjs";
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  Tooltip,
+  Filler,
+} from "chart.js";
+
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Filler);
+
+const props = defineProps({
+  visitsByDay: { type: Array, default: () => [] },
+  clicksByDay: { type: Array, default: () => [] },
+});
+
+const showVisits = ref(true);
+const showClicks = ref(true);
+
+const VISITS_COLOR = "#4f46e5";
+const CLICKS_COLOR = "#f59e0b";
+
+function formatDateLabel(dateStr) {
+  const d = new Date(`${dateStr}T00:00:00`);
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function formatDateFull(dateStr) {
+  const d = new Date(`${dateStr}T00:00:00`);
+  return d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+}
+
+function withAlpha(hex, alpha) {
+  const n = parseInt(hex.replace("#", ""), 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+const dates = computed(() => {
+  const set = new Set([...props.visitsByDay.map((d) => d.date), ...props.clicksByDay.map((d) => d.date)]);
+  return [...set].sort();
+});
+
+function seriesFor(data) {
+  const byDate = new Map(data.map((d) => [d.date, d.count]));
+  return dates.value.map((date) => byDate.get(date) ?? 0);
+}
+
+const chartData = computed(() => {
+  const datasets = [];
+  if (showVisits.value) {
+    datasets.push({
+      label: "Visits",
+      data: seriesFor(props.visitsByDay),
+      borderColor: VISITS_COLOR,
+      backgroundColor: withAlpha(VISITS_COLOR, 0.08),
+      borderWidth: 2,
+      pointRadius: 0,
+      pointHoverRadius: 5,
+      pointHitRadius: 20,
+      pointBackgroundColor: VISITS_COLOR,
+      pointHoverBackgroundColor: VISITS_COLOR,
+      pointHoverBorderColor: "#fff",
+      pointHoverBorderWidth: 2,
+      tension: 0.3,
+      fill: true,
+      yAxisID: "y",
+    });
+  }
+  if (showClicks.value) {
+    datasets.push({
+      label: "Clicks",
+      data: seriesFor(props.clicksByDay),
+      borderColor: CLICKS_COLOR,
+      backgroundColor: withAlpha(CLICKS_COLOR, 0.08),
+      borderWidth: 2,
+      pointRadius: 0,
+      pointHoverRadius: 5,
+      pointHitRadius: 20,
+      pointBackgroundColor: CLICKS_COLOR,
+      pointHoverBackgroundColor: CLICKS_COLOR,
+      pointHoverBorderColor: "#fff",
+      pointHoverBorderWidth: 2,
+      tension: 0.3,
+      fill: true,
+      yAxisID: "y1",
+    });
+  }
+  return { labels: dates.value, datasets };
+});
+
+const options = computed(() => ({
+  responsive: true,
+  maintainAspectRatio: false,
+  interaction: { mode: "index", intersect: false },
+  hover: { mode: "index", intersect: false },
+  plugins: {
+    legend: { display: false },
+    tooltip: {
+      backgroundColor: "#1e293b",
+      padding: 10,
+      titleFont: { size: 12, weight: "600" },
+      bodyFont: { size: 13 },
+      displayColors: true,
+      callbacks: {
+        title: (items) => formatDateFull(dates.value[items[0].dataIndex]),
+        label: (item) => `${item.dataset.label}: ${item.formattedValue}`,
+      },
+    },
+  },
+  scales: {
+    x: {
+      ticks: {
+        font: { size: 10 },
+        callback(value) {
+          return formatDateLabel(this.getLabelForValue(value));
+        },
+      },
+      grid: { display: false },
+    },
+    y: {
+      display: showVisits.value,
+      beginAtZero: true,
+      position: "left",
+      ticks: { precision: 0, font: { size: 11 }, color: VISITS_COLOR },
+      grid: { display: false },
+    },
+    y1: {
+      display: showClicks.value,
+      beginAtZero: true,
+      position: "right",
+      ticks: { precision: 0, font: { size: 11 }, color: CLICKS_COLOR },
+      grid: { display: false },
+    },
+  },
+}));
+</script>
+
+<template>
+  <div class="flex flex-col gap-3">
+    <div class="flex items-center gap-5">
+      <label class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer select-none">
+        <input type="checkbox" v-model="showVisits" class="accent-[#4f46e5]" />
+        <span class="inline-block h-2.5 w-2.5 rounded-full" style="background:#4f46e5"></span>
+        Visits
+      </label>
+      <label class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer select-none">
+        <input type="checkbox" v-model="showClicks" class="accent-[#f59e0b]" />
+        <span class="inline-block h-2.5 w-2.5 rounded-full" style="background:#f59e0b"></span>
+        Clicks
+      </label>
+    </div>
+    <div style="height: 280px">
+      <p
+        v-if="!showVisits && !showClicks"
+        class="h-full flex items-center justify-center text-sm text-slate-400"
+      >
+        Select at least one series above
+      </p>
+      <Line v-else :data="chartData" :options="options" />
+    </div>
+  </div>
+</template>

@@ -222,7 +222,28 @@ adminRouter.get("/stats", async (_req, res) => {
      GROUP BY DATE_FORMAT(createdAt, '%Y-%m-%d') ORDER BY date ASC`,
     [yerevanDateDaysAgoSql(13)]
   );
-  res.json({ totalVisits, uniqueVisitors, byCountry, byBrowser, byDevice, recentVisits, visitsByDay });
+  const [[{ totalClicks }]] = await pool.query("SELECT COUNT(*) AS totalClicks FROM AdClick");
+  const [[{ uniqueClicks }]] = await pool.query(
+    "SELECT COUNT(DISTINCT visitorId) AS uniqueClicks FROM AdClick WHERE visitorId IS NOT NULL"
+  );
+  const [clicksByDay] = await pool.query(
+    `SELECT DATE_FORMAT(createdAt, '%Y-%m-%d') AS date, COUNT(*) AS count FROM AdClick
+     WHERE createdAt >= ?
+     GROUP BY DATE_FORMAT(createdAt, '%Y-%m-%d') ORDER BY date ASC`,
+    [yerevanDateDaysAgoSql(13)]
+  );
+  res.json({
+    totalVisits,
+    uniqueVisitors,
+    byCountry,
+    byBrowser,
+    byDevice,
+    recentVisits,
+    visitsByDay,
+    totalClicks,
+    uniqueClicks,
+    clicksByDay,
+  });
 });
 
 adminRouter.get("/clicks", async (req, res) => {
