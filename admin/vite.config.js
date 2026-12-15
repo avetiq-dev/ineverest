@@ -8,6 +8,10 @@ export default defineConfig(({ mode }) => {
     base: env.VITE_BASE_PATH || "/",
     server: {
       port: 5174,
+      proxy: {
+        "/uploads": "http://localhost:4000",
+        "/api": "http://localhost:4000",
+      },
     },
   };
 });

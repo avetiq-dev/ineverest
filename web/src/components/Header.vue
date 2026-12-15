@@ -42,14 +42,9 @@ onUnmounted(() => window.removeEventListener("top-anchor-dismissed", handleDismi
   <header class="sticky z-30 bg-white/90 backdrop-blur-md border-b border-slate-200" :style="{ top: `${offsetPx}px` }">
     <div class="h-[3px] bg-gradient-to-r from-indigo-600 via-violet-500 to-indigo-600" />
     <div class="max-w-6xl mx-auto px-4">
-      <div class="flex items-center justify-between h-16 gap-4">
-        <RouterLink :to="`/${locale}`" class="flex items-center gap-2.5 shrink-0">
-          <span class="flex items-center justify-center w-9 h-9 rounded-lg bg-gradient-to-br from-indigo-600 to-violet-600 text-white font-extrabold text-base shadow-sm">
-            {{ t(locale, "siteName").charAt(0) }}
-          </span>
-          <span class="text-lg font-extrabold tracking-tight text-slate-900">
-            {{ t(locale, "siteName") }}
-          </span>
+      <div class="flex items-center justify-between h-16 md:h-20 gap-4">
+        <RouterLink :to="`/${locale}`" class="flex items-center shrink-0">
+          <img src="/logo.png" :alt="t(locale, 'siteName')" class="h-9 md:h-16 w-auto" />
         </RouterLink>
 
         <nav class="hidden md:flex items-center gap-1 text-sm font-semibold text-slate-600">

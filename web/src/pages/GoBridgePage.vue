@@ -1,16 +1,19 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { defaultLocale, getDictionary, isLocale } from "../i18n";
 import { getAdById, trackClick } from "../lib/api";
 import { trackAdClick, trackPageView } from "../lib/fbPixel";
 
-const REDIRECT_SECONDS = 3;
+const REDIRECT_DELAY_MS = 3000;
 
 // User agents of the built-in browsers in the Facebook, Messenger and Instagram apps.
 const IN_APP_RE = /FBAN|FBAV|FB_IAB|FBIOS|FB4A|FBSV|Messenger|Instagram/i;
 
-function detect() {
+const SIMULATABLE_ENVS = ["in_app_android", "in_app_ios", "in_app_other", "browser"];
+
+function detect(simulate) {
+  if (simulate && SIMULATABLE_ENVS.includes(simulate)) return simulate;
   const ua = navigator.userAgent || "";
   if (!IN_APP_RE.test(ua)) return "browser";
   if (/Android/i.test(ua)) return "in_app_android";
@@ -38,14 +41,17 @@ const labels = getDictionary(locale);
 const notFound = ref(false);
 const ad = ref(null);
 const env = ref("detecting");
-const seconds = ref(REDIRECT_SECONDS);
 const copied = ref(false);
-let countdownInterval = null;
 let redirectTimer = null;
 
 onMounted(async () => {
   const adId = route.params.adId;
-  const data = await getAdById(adId);
+  let data = null;
+  try {
+    data = await getAdById(adId);
+  } catch {
+    data = null;
+  }
   if (!data || !isSafeUrl(data.partnerUrl)) {
     notFound.value = true;
     window.location.replace(homeHref);
@@ -53,7 +59,8 @@ onMounted(async () => {
   }
   ad.value = data;
 
-  env.value = detect();
+  const rawSimulate = Array.isArray(route.query.simulate) ? route.query.simulate[0] : route.query.simulate;
+  env.value = detect(rawSimulate);
 
   // This page is only reached by clicking an ad, so report the click as
   // Facebook's AddToCart. The URL is then marked tracked so opening the same
@@ -66,18 +73,13 @@ onMounted(async () => {
     url.searchParams.set("tracked", "1");
     window.history.replaceState(null, "", url.toString());
   }
-});
 
-watch(env, (value) => {
-  if (value !== "browser" || !ad.value) return;
-  countdownInterval = setInterval(() => {
-    seconds.value = Math.max(0, seconds.value - 1);
-  }, 1000);
-  redirectTimer = setTimeout(() => window.location.replace(ad.value.partnerUrl), REDIRECT_SECONDS * 1000);
+  if (env.value === "browser") {
+    redirectTimer = setTimeout(() => window.location.replace(data.partnerUrl), REDIRECT_DELAY_MS);
+  }
 });
 
 onUnmounted(() => {
-  if (countdownInterval) clearInterval(countdownInterval);
   if (redirectTimer) clearTimeout(redirectTimer);
 });
 
@@ -111,29 +113,44 @@ async function copyLink() {
 }
 
 const inApp = computed(() => env.value.startsWith("in_app"));
-const progressPct = computed(() => ((REDIRECT_SECONDS - seconds.value) / REDIRECT_SECONDS) * 100);
+
+const partnerLogoUrl = computed(() => {
+  if (!ad.value) return null;
+  try {
+    const host = new URL(ad.value.partnerUrl).hostname;
+    return `https://www.google.com/s2/favicons?sz=128&domain=${host}`;
+  } catch {
+    return null;
+  }
+});
 </script>
 
 <template>
   <div class="flex-1 flex items-center justify-center bg-slate-100 p-4 min-h-screen">
-    <div v-if="env === 'detecting' || !ad" class="w-8 h-8 rounded-full border-4 border-slate-300 border-t-slate-700 animate-spin" />
+    <div v-if="env === 'detecting' || (!ad && !notFound)" class="w-8 h-8 rounded-full border-4 border-slate-300 border-t-slate-700 animate-spin" />
 
-    <div v-else-if="env === 'browser'" class="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl text-center flex flex-col gap-4">
-      <p class="text-xs font-semibold uppercase tracking-widest text-slate-400">{{ labels.siteName }}</p>
-      <h1 class="text-xl font-bold text-slate-900">{{ labels.go_redirect_title }}</h1>
-      <p class="text-slate-600" aria-live="polite">{{ labels.go_redirect_text.replace("{s}", String(seconds)) }}</p>
-      <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-        <div class="h-full bg-slate-800 rounded-full transition-[width] duration-1000 ease-linear" :style="{ width: `${progressPct}%` }" />
+    <div v-else-if="env === 'browser'" class="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl text-center flex flex-col items-center gap-4">
+      <div class="flex items-center gap-3">
+        <img src="/go-logo.jpeg" alt="" class="h-24 w-auto max-w-[140px] object-contain" />
+        <svg class="h-7 w-10 text-blue-500 animate-pulse" viewBox="0 0 48 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M2 12H44M44 12L33 2M44 12L33 22" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <img v-if="partnerLogoUrl" :src="partnerLogoUrl" alt="" class="h-12 w-12 object-contain rounded-lg" />
       </div>
-      <a :href="ad.partnerUrl" rel="sponsored noopener" class="rounded-lg bg-slate-900 px-5 py-3 font-semibold text-white hover:bg-slate-700">
-        {{ labels.go_continue }}
-      </a>
-      <a :href="homeHref" class="text-sm text-slate-500 underline">{{ labels.go_back }}</a>
+      <div class="w-8 h-8 rounded-full border-4 border-slate-300 border-t-slate-700 animate-spin" />
+      <h1 class="text-xl font-bold text-slate-900">{{ labels.go_redirect_title }}</h1>
     </div>
 
     <div v-if="inApp" role="dialog" aria-modal="true" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 p-4">
       <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl text-center flex flex-col gap-4">
-        <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-2xl">🌐</div>
+        <div class="flex items-center justify-center gap-3">
+          <img src="/go-logo.jpeg" alt="" class="h-24 w-auto max-w-[140px] object-contain" />
+          <svg class="h-7 w-10 text-blue-500 animate-pulse" viewBox="0 0 48 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M2 12H44M44 12L33 2M44 12L33 22" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+          <img v-if="partnerLogoUrl" :src="partnerLogoUrl" alt="" class="h-12 w-12 object-contain rounded-lg" />
+          <div v-else class="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-2xl">🌐</div>
+        </div>
         <h1 class="text-xl font-bold text-slate-900">{{ labels.go_inapp_title }}</h1>
         <p class="text-slate-600">{{ labels.go_inapp_text }}</p>
         <button @click="openInBrowser" class="rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-700">

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540">
+  <title>A trail leading to a stone monastery in the Armenian highlands</title>
+  <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#779f99"/><stop offset="1" stop-color="#efd4a7"/></linearGradient></defs>
+  <path fill="url(#sky)" d="M0 0h960v540H0Z"/>
+  <circle cx="713" cy="118" r="59" fill="#ffdf9e"/>
+  <path d="M0 304 118 250 200 215 347 97l67 16 169 150 128-55 63-52 186 144v104H0Z" fill="#9a7774"/>
+  <path d="m262 166 85-69 67 16 58 52-51-16-40 12-13-27-49 7-29 26Zm468 26 44-36 61 47-55-23-16 14-13-10Z" fill="#f8e7cb"/>
+  <path d="m0 313 145-37 157 31 123-36 146 44 162-45 227 33v237H0Z" fill="#64867a"/>
+  <path d="M0 367c110-25 188-18 252 8 74 29 139 21 218-20 120-63 279-17 345 15 57 27 106 24 145 17v153H0Z" fill="#436e62"/>
+  <path d="M0 444c120-44 204-55 316-38 86 13 107 47 209 29 131-23 230-66 435 14v91H0Z" fill="#284f4a"/>
+  <path d="M250 540c33-69 148-77 247-92 90-13 192-49 194-65 2-9-20-14-50-19 61 1 88 8 81 24-11 25-124 59-215 80-67 16-126 36-147 72Z" fill="#e7b986"/>
+  <path d="M535 356h177v21H535Z" fill="#8e685f"/>
+  <path d="M547 354v-61l44-27 45 26v62Z" fill="#d49876"/><path d="M630 354v-72l32-26 35 27v71Z" fill="#c38770"/>
+  <path d="m538 296 53-35 51 31m-17-7 38-32 40 31" fill="none" stroke="#784f4b" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M573 279v-35h42v39" fill="#dfa685"/><path d="m565 247 29-37 29 37Z" fill="#995d55"/>
+  <path d="M594 211v-15m-6 5h12" fill="none" stroke="#704844" stroke-width="3"/>
+  <path d="M584 354v-24a9 9 0 0 1 18 0v24Zm70-25v-17a7 7 0 0 1 14 0v17Zm-65-58v-13a5 5 0 0 1 10 0v13Z" fill="#533e3d"/>
+  <path d="M545 313h37m22 0h28m2 25h64m-151 5h36m20 0h33" stroke="#a9695b" stroke-width="2"/>
+  <g fill="none" stroke="#9ab38a" stroke-width="3" stroke-linecap="round"><path d="m103 477 9-37m0 23 12-17m-12 17-16-12m70 58 7-32m0 14-14-9m14 9 10-11m600 10 10-37m-6 24-15-16m16 16 15-13m39-11 6-28m-4 15 12-9"/></g>
+</svg>

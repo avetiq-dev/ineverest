@@ -7,7 +7,7 @@ export function isLocale(value) {
 
 const dictionaries = {
   hy: {
-    siteName: "AnythingNeat",
+    siteName: "InEverest",
     nav_home: "Գլխավոր",
     nav_categories: "Կատեգորիաներ",
     nav_privacy: "Գաղտնիության քաղաքականություն",
@@ -41,7 +41,7 @@ const dictionaries = {
     gift_ideas: "Նվերների ցանկ",
   },
   ru: {
-    siteName: "AnythingNeat",
+    siteName: "InEverest",
     nav_home: "Главная",
     nav_categories: "Категории",
     nav_privacy: "Политика конфиденциальности",
@@ -75,7 +75,7 @@ const dictionaries = {
     gift_ideas: "Список подарков",
   },
   en: {
-    siteName: "AnythingNeat",
+    siteName: "InEverest",
     nav_home: "Home",
     nav_categories: "Categories",
     nav_privacy: "Privacy Policy",

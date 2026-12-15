@@ -3,6 +3,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { pool } from "../db/pool.js";
 import { locales, isLocale, defaultLocale } from "../lib/i18n.js";
 import { extractIp, parseRequestMeta } from "../lib/geo.js";
+import { nowYerevanSql } from "../lib/time.js";
 
 export const publicRouter = Router();
 
@@ -122,9 +123,9 @@ publicRouter.post("/track/visit", async (req, res) => {
   const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
   const { browser, os, deviceType, country } = parseRequestMeta(ip, req.headers["user-agent"]);
   await pool.query(
-    `INSERT INTO Visit (id, visitorId, path, locale, ip, country, browser, os, deviceType, referrer)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [createId(), visitorId, path || "/", resolveLocale(locale), ip, country, browser, os, deviceType, referrer || null]
+    `INSERT INTO Visit (id, visitorId, path, locale, ip, country, browser, os, deviceType, referrer, createdAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [createId(), visitorId, path || "/", resolveLocale(locale), ip, country, browser, os, deviceType, referrer || null, nowYerevanSql()]
   );
   res.json({ ok: true });
 });
@@ -133,8 +134,8 @@ publicRouter.post("/track/click", async (req, res) => {
   const { adId, locale, path } = req.body || {};
   if (!adId) return res.status(400).json({ error: "adId is required" });
   await pool.query(
-    `INSERT INTO AdClick (id, adId, locale, path) VALUES (?, ?, ?, ?)`,
-    [createId(), adId, resolveLocale(locale), path || "/"]
+    `INSERT INTO AdClick (id, adId, locale, path, createdAt) VALUES (?, ?, ?, ?, ?)`,
+    [createId(), adId, resolveLocale(locale), path || "/", nowYerevanSql()]
   );
   res.json({ ok: true });
 });

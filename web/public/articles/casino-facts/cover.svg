@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540">
+  <defs>
+    <linearGradient id="felt" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#182e39"/><stop offset="1" stop-color="#0a141d"/></linearGradient>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#e9bc77" opacity=".14"/></pattern>
+  </defs>
+  <path fill="url(#felt)" d="M0 0h960v540H0z"/>
+  <path fill="url(#grid)" d="M0 0h960v540H0z"/>
+  <rect x="26" y="26" width="908" height="488" rx="20" fill="none" stroke="#e9bc77" opacity=".55"/>
+  <g transform="translate(376 270)">
+    <circle r="191" fill="#0a141d" stroke="#e9bc77" stroke-width="7"/>
+    <circle r="166" fill="none" stroke="#c56d64" stroke-width="32" pathLength="36" stroke-dasharray="1 1"/>
+    <circle r="166" fill="none" stroke="#e9bc77" stroke-width="31" pathLength="72" stroke-dasharray=".13 1.87"/>
+    <circle r="143" fill="#245047" stroke="#e9bc77" stroke-width="2"/>
+    <circle r="116" fill="none" stroke="#e9bc77" opacity=".55"/>
+    <circle r="51" fill="#182e39" stroke="#e9bc77" stroke-width="3"/>
+    <path d="M0-96V96M-96 0H96" stroke="#e9bc77" stroke-width="5"/>
+    <circle r="13" fill="#f4e8d4"/><circle cx="105" cy="-128" r="8" fill="#f4e8d4"/>
+  </g>
+  <g transform="translate(636 120) rotate(12)">
+    <rect x="60" y="78" width="132" height="178" rx="14" fill="#c56d64" stroke="#e9bc77" stroke-width="3"/>
+    <rect x="70" y="88" width="112" height="158" rx="9" fill="none" stroke="#f4e8d4" stroke-dasharray="3 5"/>
+    <rect width="132" height="178" rx="14" fill="#f4e8d4"/>
+    <path d="M66 47c-12 20-32 25-32 47a18 18 0 0 0 28 15c0 13-5 18-10 22h28c-5-4-10-9-10-22a18 18 0 0 0 28-15c0-22-20-27-32-47z" fill="#182e39"/>
+  </g>
+  <g transform="translate(705 401)" stroke="#e9bc77" fill="#824742">
+    <circle r="39" stroke-width="4"/><circle r="28" fill="none" stroke-dasharray="4 4"/><circle cx="92" cy="-12" r="28" fill="#245047" stroke-width="3"/><circle cx="92" cy="-12" r="19" fill="none" stroke-dasharray="3 4"/>
+  </g>
+</svg>

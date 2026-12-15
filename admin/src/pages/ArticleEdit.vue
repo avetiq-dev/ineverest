@@ -21,6 +21,23 @@ const saving = ref(false);
 const loading = ref(!!articleId.value);
 
 const current = computed(() => content.value[activeLocale.value]);
+const uploadingKey = ref("");
+
+async function handleImageUpload(e, onDone) {
+  const file = e.target.files?.[0];
+  e.target.value = "";
+  if (!file) return;
+  error.value = "";
+  uploadingKey.value = e.target.dataset.key || "upload";
+  try {
+    const data = await api.uploadArticleImage(file);
+    onDone(data.imageUrl);
+  } catch (err) {
+    error.value = err.message || "Failed to upload image";
+  } finally {
+    uploadingKey.value = "";
+  }
+}
 
 onMounted(async () => {
   categories.value = await api.getCategories();
@@ -163,13 +180,21 @@ async function handleSubmit() {
 
       <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 grid grid-cols-1 md:grid-cols-[2fr_1fr] gap-4 items-start">
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-medium text-slate-600">Cover image URL</label>
-          <input
-            class="border border-slate-300 rounded-md px-2 py-1.5 text-sm"
-            placeholder="https://..."
-            :value="content.images?.cover ?? ''"
-            @input="updateCoverImage($event.target.value)"
-          />
+          <label class="text-xs font-medium text-slate-600">Cover image</label>
+          <div class="flex items-center gap-2">
+            <label class="shrink-0 text-xs font-semibold text-indigo-600 border border-indigo-200 rounded-md px-3 py-1.5 cursor-pointer hover:bg-indigo-50">
+              {{ uploadingKey === 'cover' ? "Uploading..." : content.images?.cover ? "Change file" : "Upload file" }}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml"
+                class="hidden"
+                data-key="cover"
+                @change="handleImageUpload($event, updateCoverImage)"
+                :disabled="uploadingKey === 'cover'"
+              />
+            </label>
+            <span class="text-xs text-slate-500 truncate">{{ content.images?.cover || "No file selected" }}</span>
+          </div>
           <p class="text-xs text-slate-400 mt-1">
             Shown on the article card and at the top of the article. Shared across all languages.
           </p>
@@ -233,14 +258,22 @@ async function handleSubmit() {
           <div class="grid grid-cols-1 md:grid-cols-[2fr_1fr] gap-3 items-start">
             <div class="flex flex-col gap-1">
               <label class="text-xs font-medium text-slate-600">
-                Section {{ i + 1 }} image URL (shared across languages)
+                Section {{ i + 1 }} image (shared across languages)
               </label>
-              <input
-                class="border border-slate-300 rounded-md px-2 py-1.5 text-sm"
-                placeholder="https://..."
-                :value="content.images?.sections?.[i] ?? ''"
-                @input="updateSectionImage(i, $event.target.value)"
-              />
+              <div class="flex items-center gap-2">
+                <label class="shrink-0 text-xs font-semibold text-indigo-600 border border-indigo-200 rounded-md px-3 py-1.5 cursor-pointer hover:bg-indigo-50">
+                  {{ uploadingKey === `section-${i}` ? "Uploading..." : content.images?.sections?.[i] ? "Change file" : "Upload file" }}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml"
+                    class="hidden"
+                    :data-key="`section-${i}`"
+                    @change="handleImageUpload($event, (url) => updateSectionImage(i, url))"
+                    :disabled="uploadingKey === `section-${i}`"
+                  />
+                </label>
+                <span class="text-xs text-slate-500 truncate">{{ content.images?.sections?.[i] || "No file selected" }}</span>
+              </div>
             </div>
             <ArticleImage :src="content.images?.sections?.[i]" :alt="`Section ${i + 1} preview`" />
           </div>
@@ -287,14 +320,22 @@ async function handleSubmit() {
           <div class="grid grid-cols-1 md:grid-cols-[2fr_1fr] gap-3 items-start">
             <div class="flex flex-col gap-1">
               <label class="text-xs font-medium text-slate-600">
-                Item {{ i + 1 }} image URL (shared across languages)
+                Item {{ i + 1 }} image (shared across languages)
               </label>
-              <input
-                class="border border-slate-300 rounded-md px-2 py-1.5 text-sm"
-                placeholder="https://..."
-                :value="content.images?.items?.[i] ?? ''"
-                @input="updateItemImage(i, $event.target.value)"
-              />
+              <div class="flex items-center gap-2">
+                <label class="shrink-0 text-xs font-semibold text-indigo-600 border border-indigo-200 rounded-md px-3 py-1.5 cursor-pointer hover:bg-indigo-50">
+                  {{ uploadingKey === `item-${i}` ? "Uploading..." : content.images?.items?.[i] ? "Change file" : "Upload file" }}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml"
+                    class="hidden"
+                    :data-key="`item-${i}`"
+                    @change="handleImageUpload($event, (url) => updateItemImage(i, url))"
+                    :disabled="uploadingKey === `item-${i}`"
+                  />
+                </label>
+                <span class="text-xs text-slate-500 truncate">{{ content.images?.items?.[i] || "No file selected" }}</span>
+              </div>
             </div>
             <ArticleImage :src="content.images?.items?.[i]" :alt="`Item ${i + 1} preview`" aspect="aspect-[4/3]" />
           </div>

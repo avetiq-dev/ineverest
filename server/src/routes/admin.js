@@ -6,17 +6,39 @@ import { createId } from "@paralleldrive/cuid2";
 import { pool } from "../db/pool.js";
 import { requireAuth } from "../middleware/auth.js";
 import { createSessionToken, checkCredentials, SESSION_COOKIE_NAME } from "../lib/token.js";
+import { yerevanDateDaysAgoSql } from "../lib/time.js";
 
 export const adminRouter = Router();
 
 const uploadsDir = path.resolve(process.env.UPLOADS_DIR || "./uploads");
 fs.mkdirSync(path.join(uploadsDir, "ads"), { recursive: true });
+fs.mkdirSync(path.join(uploadsDir, "articles"), { recursive: true });
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, path.join(uploadsDir, "ads")),
   filename: (_req, file, cb) => cb(null, `${createId()}${path.extname(file.originalname)}`),
 });
 const upload = multer({ storage, limits: { fileSize: 8 * 1024 * 1024 } });
+
+const articleStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, path.join(uploadsDir, "articles")),
+  filename: (_req, file, cb) => cb(null, `${createId()}${path.extname(file.originalname)}`),
+});
+const uploadArticleImage = multer({ storage: articleStorage, limits: { fileSize: 8 * 1024 * 1024 } });
+
+function isLocalUploadPath(value) {
+  return typeof value === "string" && /^\/uploads\/(ads|articles)\/[^/]+$/.test(value);
+}
+
+function findExternalImagePaths(content) {
+  const images = content?.images;
+  if (!images) return [];
+  const bad = [];
+  if (images.cover && !isLocalUploadPath(images.cover)) bad.push(images.cover);
+  for (const v of images.sections ?? []) if (v && !isLocalUploadPath(v)) bad.push(v);
+  for (const v of images.items ?? []) if (v && !isLocalUploadPath(v)) bad.push(v);
+  return bad;
+}
 
 // --- Auth ----------------------------------------------------------------
 
@@ -85,6 +107,8 @@ adminRouter.get("/articles/:id", async (req, res) => {
 adminRouter.post("/articles", async (req, res) => {
   const { slug, categoryId, content, published = true, showImages = false } = req.body || {};
   if (!slug || !categoryId || !content) return res.status(400).json({ error: "slug, categoryId and content are required" });
+  const badImages = findExternalImagePaths(content);
+  if (badImages.length) return res.status(400).json({ error: `Images must be uploaded files, not URLs: ${badImages.join(", ")}` });
   const id = createId();
   await pool.query(
     "INSERT INTO Article (id, slug, categoryId, content, published, showImages) VALUES (?, ?, ?, ?, ?, ?)",
@@ -95,6 +119,8 @@ adminRouter.post("/articles", async (req, res) => {
 
 adminRouter.put("/articles/:id", async (req, res) => {
   const { slug, categoryId, content, published, showImages } = req.body || {};
+  const badImages = findExternalImagePaths(content);
+  if (badImages.length) return res.status(400).json({ error: `Images must be uploaded files, not URLs: ${badImages.join(", ")}` });
   await pool.query(
     "UPDATE Article SET slug = ?, categoryId = ?, content = ?, published = ?, showImages = ? WHERE id = ?",
     [slug, categoryId, JSON.stringify(content), !!published, !!showImages, req.params.id]
@@ -105,6 +131,11 @@ adminRouter.put("/articles/:id", async (req, res) => {
 adminRouter.delete("/articles/:id", async (req, res) => {
   await pool.query("DELETE FROM Article WHERE id = ?", [req.params.id]);
   res.json({ ok: true });
+});
+
+adminRouter.post("/articles/upload", uploadArticleImage.single("image"), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: "image file is required" });
+  res.json({ imageUrl: `/uploads/articles/${req.file.filename}` });
 });
 
 // --- Ads ---------------------------------------------------------------
@@ -124,6 +155,9 @@ adminRouter.post("/ads", async (req, res) => {
   if (!imageUrl || !partnerUrl || !placement || !aspectRatio) {
     return res.status(400).json({ error: "imageUrl, partnerUrl, placement and aspectRatio are required" });
   }
+  if (!isLocalUploadPath(imageUrl)) {
+    return res.status(400).json({ error: "imageUrl must be an uploaded file, not a URL" });
+  }
   const id = createId();
   await pool.query(
     "INSERT INTO Ad (id, imageUrl, partnerUrl, placement, aspectRatio, active) VALUES (?, ?, ?, ?, ?, ?)",
@@ -134,6 +168,9 @@ adminRouter.post("/ads", async (req, res) => {
 
 adminRouter.put("/ads/:id", async (req, res) => {
   const { imageUrl, partnerUrl, placement, aspectRatio, active } = req.body || {};
+  if (imageUrl && !isLocalUploadPath(imageUrl)) {
+    return res.status(400).json({ error: "imageUrl must be an uploaded file, not a URL" });
+  }
   await pool.query(
     "UPDATE Ad SET imageUrl = ?, partnerUrl = ?, placement = ?, aspectRatio = ?, active = ? WHERE id = ?",
     [imageUrl, partnerUrl, placement, aspectRatio, !!active, req.params.id]
@@ -176,11 +213,14 @@ adminRouter.get("/stats", async (_req, res) => {
   const [byCountry] = await pool.query("SELECT country AS name, COUNT(*) AS count FROM Visit GROUP BY country ORDER BY count DESC");
   const [byBrowser] = await pool.query("SELECT browser AS name, COUNT(*) AS count FROM Visit GROUP BY browser ORDER BY count DESC");
   const [byDevice] = await pool.query("SELECT deviceType AS name, COUNT(*) AS count FROM Visit GROUP BY deviceType ORDER BY count DESC");
-  const [recentVisits] = await pool.query("SELECT * FROM Visit ORDER BY createdAt DESC LIMIT 25");
+  const [recentVisits] = await pool.query(
+    "SELECT *, DATE_FORMAT(createdAt, '%Y-%m-%d %H:%i:%s') AS createdAt FROM Visit ORDER BY createdAt DESC LIMIT 25"
+  );
   const [visitsByDay] = await pool.query(
-    `SELECT DATE(createdAt) AS date, COUNT(*) AS count FROM Visit
-     WHERE createdAt >= (CURDATE() - INTERVAL 13 DAY)
-     GROUP BY DATE(createdAt) ORDER BY date ASC`
+    `SELECT DATE_FORMAT(createdAt, '%Y-%m-%d') AS date, COUNT(*) AS count FROM Visit
+     WHERE createdAt >= ?
+     GROUP BY DATE_FORMAT(createdAt, '%Y-%m-%d') ORDER BY date ASC`,
+    [yerevanDateDaysAgoSql(13)]
   );
   res.json({ totalVisits, uniqueVisitors, byCountry, byBrowser, byDevice, recentVisits, visitsByDay });
 });
@@ -190,7 +230,9 @@ adminRouter.get("/clicks", async (req, res) => {
   const pageSize = 50;
   const [[{ total }]] = await pool.query("SELECT COUNT(*) AS total FROM AdClick");
   const [rows] = await pool.query(
-    `SELECT ac.*, a.imageUrl, a.partnerUrl, a.placement AS adPlacement FROM AdClick ac
+    `SELECT ac.*, a.imageUrl, a.partnerUrl, a.placement AS adPlacement,
+            DATE_FORMAT(ac.createdAt, '%Y-%m-%d %H:%i:%s') AS createdAt
+     FROM AdClick ac
      LEFT JOIN Ad a ON a.id = ac.adId
      ORDER BY ac.createdAt DESC LIMIT ? OFFSET ?`,
     [pageSize, (page - 1) * pageSize]

@@ -89,6 +89,10 @@ onMounted(load);
 
 async function handleCreate() {
   error.value = "";
+  if (!imageUrl.value) {
+    error.value = "Please upload an image file";
+    return;
+  }
   try {
     await api.createAd({
       imageUrl: imageUrl.value,
@@ -178,14 +182,8 @@ function groupFor(p) {
           </span>
         </div>
         <div class="flex items-center gap-2">
-          <input
-            class="min-w-0 flex-1 border border-slate-300 rounded-md px-2 py-1.5 text-sm"
-            v-model="imageUrl"
-            placeholder="https://... or upload a file"
-            required
-          />
           <label class="shrink-0 text-xs font-semibold text-indigo-600 border border-indigo-200 rounded-md px-3 py-1.5 cursor-pointer hover:bg-indigo-50">
-            {{ uploading ? "Uploading..." : "Upload" }}
+            {{ uploading ? "Uploading..." : imageUrl ? "Change file" : "Upload file" }}
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp,image/gif"
@@ -194,6 +192,7 @@ function groupFor(p) {
               :disabled="uploading"
             />
           </label>
+          <span class="text-xs text-slate-500 truncate">{{ imageUrl || "No file selected" }}</span>
         </div>
         <div v-if="imageUrl" class="mt-1 h-20 w-fit rounded-md overflow-hidden border border-slate-200 bg-slate-50">
           <img :src="imageUrl" alt="" class="h-full w-auto object-contain" />

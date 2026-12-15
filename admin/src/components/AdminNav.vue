@@ -33,7 +33,7 @@ async function handleLogout() {
   <nav class="sticky top-0 z-40 bg-slate-900 text-white">
     <div class="max-w-6xl mx-auto flex items-center justify-between px-4 py-3">
       <div class="flex items-center gap-4">
-        <span class="font-bold">Admin</span>
+        <img src="/logo.png" alt="InEverest" class="h-7 md:h-16 w-auto" />
         <div class="hidden md:flex items-center gap-1">
           <router-link
             v-for="l in links"

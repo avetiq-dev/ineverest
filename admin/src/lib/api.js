@@ -49,6 +49,11 @@ export const api = {
   createArticle: (payload) => request("/articles", { method: "POST", body: payload }),
   updateArticle: (id, payload) => request(`/articles/${id}`, { method: "PUT", body: payload }),
   deleteArticle: (id) => request(`/articles/${id}`, { method: "DELETE" }),
+  uploadArticleImage: (file) => {
+    const formData = new FormData();
+    formData.append("image", file);
+    return request("/articles/upload", { method: "POST", body: formData });
+  },
 
   getAds: () => request("/ads"),
   uploadAdImage: (file) => {
