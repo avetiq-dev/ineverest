@@ -5,7 +5,8 @@ import { t } from "../i18n";
 import { getArticle } from "../lib/api";
 import AdSlot from "../components/AdSlot.vue";
 import ArticleImage from "../components/ArticleImage.vue";
-import { useSeoMeta, SITE_URL } from "../lib/seo";
+import ShareBar from "../components/ShareBar.vue";
+import { useSeoMeta, SITE_URL, truncate } from "../lib/seo";
 
 const route = useRoute();
 const locale = computed(() => route.params.locale);
@@ -29,7 +30,7 @@ const createdAtDate = computed(() => (article.value ? new Date(article.value.cre
 
 useSeoMeta({
   title: () => article.value?.title ?? "",
-  description: () => article.value?.intro ?? "",
+  description: () => truncate(article.value?.intro),
   path: () => `/article/${slug.value}`,
   image: () => (article.value?.showImages ? article.value?.images?.cover : null),
   type: "article",
@@ -72,7 +73,9 @@ useSeoMeta({
       <ArticleImage :src="article.images?.cover" :alt="article.title" />
     </div>
 
-    <p class="text-lg text-slate-700 leading-relaxed mb-8">{{ article.intro }}</p>
+    <p class="text-lg text-slate-700 leading-relaxed mb-6">{{ article.intro }}</p>
+
+    <ShareBar :locale="locale" :path="`/${locale}/article/${slug}`" :title="article.title" class="mb-8" />
 
     <AdSlot :locale="locale" />
 
@@ -115,6 +118,8 @@ useSeoMeta({
     <div class="mt-10">
       <AdSlot :locale="locale" />
     </div>
+
+    <ShareBar :locale="locale" :path="`/${locale}/article/${slug}`" :title="article.title" class="mt-10" />
 
     <div class="mt-8">
       <RouterLink :to="`/${locale}`" class="text-indigo-600 font-medium hover:underline">

@@ -45,6 +45,9 @@ const dictionaries = {
     seo_category_description: "Կարդացեք «{category}» կատեգորիայի հոդվածները InEverest կայքում։",
     seo_privacy_description:
       "InEverest-ի գաղտնիության քաղաքականությունը՝ տվյալների հավաքագրման, cookie-ների և օգտատերերի իրավունքների մասին։",
+    share_label: "Կիսվել՝",
+    share_copy_link: "Պատճենել հղումը",
+    share_copied: "Պատճենված է",
   },
   ru: {
     siteName: "InEverest",
@@ -85,6 +88,9 @@ const dictionaries = {
     seo_category_description: "Статьи в категории «{category}» на InEverest.",
     seo_privacy_description:
       "Политика конфиденциальности InEverest: какие данные мы собираем, как используем cookie-файлы и какие права есть у пользователей.",
+    share_label: "Поделиться:",
+    share_copy_link: "Скопировать ссылку",
+    share_copied: "Скопировано",
   },
   en: {
     siteName: "InEverest",
@@ -125,6 +131,9 @@ const dictionaries = {
     seo_category_description: "Browse articles in the “{category}” category on InEverest.",
     seo_privacy_description:
       "InEverest's Privacy Policy: what data we collect, how we use cookies, and your rights as a user.",
+    share_label: "Share:",
+    share_copy_link: "Copy link",
+    share_copied: "Copied",
   },
 };
 

@@ -6,6 +6,7 @@ import cookieParser from "cookie-parser";
 import { publicRouter } from "./routes/public.js";
 import { adminRouter } from "./routes/admin.js";
 import { sitemapRouter } from "./routes/sitemap.js";
+import { prerenderRouter } from "./routes/prerender.js";
 
 const app = express();
 const uploadsDir = path.resolve(process.env.UPLOADS_DIR || "./uploads");
@@ -16,6 +17,7 @@ app.use(express.json({ limit: "2mb" }));
 app.use("/uploads", express.static(uploadsDir));
 
 app.use(sitemapRouter);
+app.use(prerenderRouter);
 app.use("/api", publicRouter);
 app.use("/api/admin", adminRouter);
 

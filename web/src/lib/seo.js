@@ -5,6 +5,12 @@ import { locales } from "../i18n";
 export const SITE_URL = "https://ineverest.net";
 export const SITE_NAME = "InEverest";
 
+export function truncate(str, maxLen = 200) {
+  const clean = String(str ?? "").replace(/\s+/g, " ").trim();
+  if (clean.length <= maxLen) return clean;
+  return `${clean.slice(0, clean.lastIndexOf(" ", maxLen))}…`;
+}
+
 function upsertMeta(attr, key, content) {
   if (!content) return;
   let el = document.head.querySelector(`meta[${attr}="${key}"]`);
