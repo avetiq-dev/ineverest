@@ -48,8 +48,8 @@ const stats = ref({
 const recentClicks = ref([]);
 
 const ctr = computed(() => {
-  if (!stats.value.totalVisits) return "0%";
-  return `${((stats.value.totalClicks / stats.value.totalVisits) * 100).toFixed(1)}%`;
+  if (!stats.value.uniqueVisitors) return "0%";
+  return `${((stats.value.uniqueClicks / stats.value.uniqueVisitors) * 100).toFixed(1)}%`;
 });
 
 onMounted(async () => {
