@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from "vue";
 import { api } from "../lib/api.js";
+import { adminHref } from "../lib/url.js";
 import { parseJson } from "../lib/content.js";
 
 const articles = ref([]);
@@ -35,12 +36,12 @@ async function handleDelete(id) {
   <div class="flex flex-col gap-6">
     <div class="flex items-center justify-between gap-3">
       <h1 class="text-2xl font-bold text-slate-900">Articles</h1>
-      <router-link
-        to="/articles/new"
+      <a
+        :href="adminHref('/articles/new')"
         class="bg-indigo-600 text-white rounded-md px-4 py-2 text-sm font-semibold hover:bg-indigo-700"
       >
         + New article
-      </router-link>
+      </a>
     </div>
 
     <div class="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100">
@@ -58,9 +59,9 @@ async function handleDelete(id) {
           </p>
         </div>
         <div class="flex shrink-0 items-center gap-4">
-          <router-link :to="`/articles/${a.id}`" class="text-sm text-indigo-600 hover:underline">
+          <a :href="adminHref(`/articles/${a.id}`)" class="text-sm text-indigo-600 hover:underline">
             Edit
-          </router-link>
+          </a>
           <button @click="handleDelete(a.id)" class="text-sm text-red-600 hover:underline">Delete</button>
         </div>
       </div>

@@ -1,12 +1,12 @@
 <script setup>
 import { computed, onMounted, ref } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { useRoute } from "vue-router";
 import { api } from "../lib/api.js";
+import { adminHref } from "../lib/url.js";
 import { emptyArticleContent, emptyArticleImages, locales, localeLabels, parseJson } from "../lib/content.js";
 import ArticleImage from "../components/ArticleImage.vue";
 
 const route = useRoute();
-const router = useRouter();
 const articleId = computed(() => (route.name === "article-edit" ? route.params.id : null));
 
 const categories = ref([]);
@@ -141,7 +141,7 @@ async function handleSubmit() {
     } else {
       await api.createArticle(payload);
     }
-    router.push("/articles");
+    window.location.href = adminHref("/articles");
   } catch (e) {
     error.value = e.message || "Failed to save article";
   } finally {

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from "vue";
-import { RouterLink } from "vue-router";
 import { api } from "../lib/api.js";
+import { adminHref } from "../lib/url.js";
 import { formatYerevanDateTime } from "../lib/time.js";
 import TrafficChart from "../components/charts/TrafficChart.vue";
 import CountryBarChart from "../components/charts/CountryBarChart.vue";
@@ -112,7 +112,7 @@ onMounted(async () => {
     <div class="bg-white rounded-xl border border-slate-200">
       <div class="flex items-center justify-between gap-3 p-4 sm:p-5 pb-3">
         <h2 class="font-semibold text-slate-800">Recent ad clicks</h2>
-        <RouterLink to="/clicks" class="text-sm text-indigo-600 hover:underline shrink-0">View all →</RouterLink>
+        <a :href="adminHref('/clicks')" class="text-sm text-indigo-600 hover:underline shrink-0">View all →</a>
       </div>
       <p v-if="recentClicks.length === 0" class="text-sm text-slate-400 px-4 sm:px-5 pb-5">No ad clicks yet</p>
       <template v-else>

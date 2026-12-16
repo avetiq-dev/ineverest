@@ -1,8 +1,9 @@
 <script setup>
 import { ref } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { useRoute } from "vue-router";
 import { api } from "../lib/api.js";
 import { authState } from "../lib/auth.js";
+import { adminHref } from "../lib/url.js";
 
 const links = [
   { to: "/", label: "Dashboard" },
@@ -14,7 +15,6 @@ const links = [
 ];
 
 const route = useRoute();
-const router = useRouter();
 const open = ref(false);
 
 function isActive(to) {
@@ -23,9 +23,7 @@ function isActive(to) {
 
 async function handleLogout() {
   await api.logout().catch(() => {});
-  authState.authenticated = false;
-  open.value = false;
-  router.push("/login");
+  window.location.href = adminHref("/login");
 }
 </script>
 
@@ -35,15 +33,15 @@ async function handleLogout() {
       <div class="flex items-center gap-4">
         <img src="/logo.png" alt="InEverest" class="h-7 md:h-16 w-auto" />
         <div class="hidden md:flex items-center gap-1">
-          <router-link
+          <a
             v-for="l in links"
             :key="l.to"
-            :to="l.to"
+            :href="adminHref(l.to)"
             class="text-sm px-2 py-1 rounded-md"
             :class="isActive(l.to) ? 'bg-slate-700' : 'hover:bg-slate-800'"
           >
             {{ l.label }}
-          </router-link>
+          </a>
         </div>
       </div>
       <div class="flex items-center gap-2">
@@ -68,16 +66,15 @@ async function handleLogout() {
       </div>
     </div>
     <div v-if="open" class="md:hidden border-t border-slate-800 px-4 pb-4 pt-2 flex flex-col gap-1">
-      <router-link
+      <a
         v-for="l in links"
         :key="l.to"
-        :to="l.to"
-        @click="open = false"
+        :href="adminHref(l.to)"
         class="px-3 py-2.5 rounded-md text-sm"
         :class="isActive(l.to) ? 'bg-slate-700' : 'hover:bg-slate-800'"
       >
         {{ l.label }}
-      </router-link>
+      </a>
       <button
         @click="handleLogout"
         class="mt-2 text-sm bg-red-600 hover:bg-red-700 px-3 py-2.5 rounded-md text-left"

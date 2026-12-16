@@ -1,14 +1,13 @@
 <script setup>
 import { ref } from "vue";
-import { useRouter } from "vue-router";
 import { api } from "../lib/api.js";
 import { authState } from "../lib/auth.js";
+import { adminHref } from "../lib/url.js";
 
 const username = ref("");
 const password = ref("");
 const error = ref("");
 const loading = ref(false);
-const router = useRouter();
 
 async function handleSubmit() {
   error.value = "";
@@ -17,7 +16,7 @@ async function handleSubmit() {
     await api.login(username.value, password.value);
     authState.authenticated = true;
     authState.checked = true;
-    router.push("/");
+    window.location.href = adminHref("/");
   } catch {
     error.value = "Invalid username or password";
   } finally {
