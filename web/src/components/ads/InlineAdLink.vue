@@ -1,5 +1,6 @@
 <script setup>
 import { useImageReady } from "../../lib/useImageReady";
+import { handleAdClick } from "../../lib/adLink";
 
 defineProps({
   href: { type: String, required: true },
@@ -20,7 +21,7 @@ const { status, onImgRef, onLoad, onError } = useImageReady();
     <span class="self-start text-[10px] font-semibold uppercase tracking-widest text-slate-400">
       {{ label }}
     </span>
-    <a :href="href" class="block" rel="sponsored noopener noreferrer" target="_blank">
+    <a :href="href" @click="(e) => handleAdClick(e, href)" class="block" rel="sponsored noopener noreferrer" target="_blank">
       <img :ref="onImgRef" @load="onLoad" @error="onError" :src="imageUrl" alt="" :class="imgClassName" />
     </a>
   </div>

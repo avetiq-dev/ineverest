@@ -1,6 +1,7 @@
 <script setup>
 import { ref, watch } from "vue";
 import { useImageReady } from "../../lib/useImageReady";
+import { handleAdClick } from "../../lib/adLink";
 
 const props = defineProps({
   imageUrl: { type: String, required: true },
@@ -52,7 +53,7 @@ function dismiss() {
         >
           {{ label }}
         </span>
-        <a :href="partnerUrl" rel="sponsored noopener noreferrer" target="_blank" class="block">
+        <a :href="partnerUrl" @click="(e) => handleAdClick(e, partnerUrl)" rel="sponsored noopener noreferrer" target="_blank" class="block">
           <img :ref="onImgRef" @load="onLoad" @error="onError" :src="imageUrl" alt="" :class="imgClassName" />
         </a>
       </div>

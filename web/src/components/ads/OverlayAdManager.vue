@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { adHref } from "../../lib/adLink";
+import { adHref, handleAdClick, openAdLink } from "../../lib/adLink";
 import { preloadImage } from "../../lib/useImageReady";
 
 const FULL_PAGE_SHOW_DELAY_MS = 1500;
@@ -178,7 +178,7 @@ function handleCloseClick() {
   if (kind === "rewarded" && rewardedShowCount >= 2) {
     const href = adHref(active.value.ad.id, props.locale);
     dismissActive(kind);
-    window.location.href = href;
+    openAdLink(href);
     return;
   }
   dismissActive(kind);
@@ -192,7 +192,13 @@ function handleCloseClick() {
         {{ label }}
       </span>
       <div class="relative max-h-[80vh]">
-        <a :href="adHref(active.ad.id, locale)" rel="sponsored noopener noreferrer" target="_blank" class="block max-h-[80vh]">
+        <a
+          :href="adHref(active.ad.id, locale)"
+          @click="(e) => handleAdClick(e, adHref(active.ad.id, locale))"
+          rel="sponsored noopener noreferrer"
+          target="_blank"
+          class="block max-h-[80vh]"
+        >
           <img :src="active.ad.imageUrl" alt="" class="max-w-full max-h-[80vh] object-contain rounded-lg shadow-2xl" />
         </a>
         <button
