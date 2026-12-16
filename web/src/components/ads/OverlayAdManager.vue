@@ -32,6 +32,7 @@ let activeTimers = [];
 let activeInterval = null;
 let repeatTimer = null;
 let rewardedShownOnce = false;
+let rewardedShowCount = 0;
 
 function setupSelection() {
   selectionCleanup?.();
@@ -62,6 +63,7 @@ function setupSelection() {
     let cancelled = false;
     preloadImage(chosen.ad.imageUrl).then((loaded) => {
       if (cancelled || !loaded) return;
+      rewardedShowCount += 1;
       active.value = chosen;
       canClose.value = false;
     });
@@ -81,6 +83,7 @@ function setupSelection() {
     if (cancelled || shown || !minDelayPassed || !scrolledEnough || !imageLoaded) return;
     shown = true;
     rewardedShownOnce = true;
+    rewardedShowCount += 1;
     active.value = chosen;
     canClose.value = false;
   }
@@ -156,6 +159,7 @@ watch(
     active.value = null;
     clearTimeout(repeatTimer);
     rewardedShownOnce = false;
+    rewardedShowCount = 0;
     setupSelection();
   }
 );
@@ -169,7 +173,12 @@ onUnmounted(() => {
 });
 
 function handleCloseClick() {
-  if (canClose.value) dismissActive(active.value?.kind);
+  if (!canClose.value) return;
+  const kind = active.value?.kind;
+  if (kind === "rewarded" && rewardedShowCount >= 2) {
+    window.open(adHref(active.value.ad.id, props.locale), "_blank", "noopener");
+  }
+  dismissActive(kind);
 }
 </script>
 
