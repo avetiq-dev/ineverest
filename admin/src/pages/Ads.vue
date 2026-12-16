@@ -79,6 +79,13 @@ const placementValue = ref(PLACEMENTS[0].value);
 const error = ref("");
 const uploading = ref(false);
 
+const editingId = ref(null);
+const editImageUrl = ref("");
+const editPartnerUrl = ref("");
+const editUploading = ref(false);
+const editError = ref("");
+const editSaving = ref(false);
+
 const selected = computed(() => PLACEMENTS.find((p) => p.value === placementValue.value));
 
 async function load() {
@@ -128,6 +135,59 @@ async function handleFileSelected(e) {
 async function handleToggleActive(ad) {
   await api.updateAd(ad.id, { ...ad, active: !ad.active });
   await load();
+}
+
+function startEdit(ad) {
+  editingId.value = ad.id;
+  editImageUrl.value = ad.imageUrl;
+  editPartnerUrl.value = ad.partnerUrl;
+  editError.value = "";
+}
+
+function cancelEdit() {
+  editingId.value = null;
+}
+
+async function handleEditFileSelected(e) {
+  const file = e.target.files?.[0];
+  e.target.value = "";
+  if (!file) return;
+  editError.value = "";
+  editUploading.value = true;
+  try {
+    const data = await api.uploadAdImage(file);
+    editImageUrl.value = data.imageUrl;
+  } catch (err) {
+    editError.value = err.message || "Failed to upload image";
+  } finally {
+    editUploading.value = false;
+  }
+}
+
+async function handleSaveEdit(ad) {
+  editError.value = "";
+  if (!editImageUrl.value) {
+    editError.value = "Please upload an image file";
+    return;
+  }
+  if (!editPartnerUrl.value) {
+    editError.value = "Please set a partner URL";
+    return;
+  }
+  editSaving.value = true;
+  try {
+    await api.updateAd(ad.id, {
+      ...ad,
+      imageUrl: editImageUrl.value,
+      partnerUrl: editPartnerUrl.value,
+    });
+    editingId.value = null;
+    await load();
+  } catch (e) {
+    editError.value = e.message || "Failed to save changes";
+  } finally {
+    editSaving.value = false;
+  }
 }
 
 async function handleDelete(id) {
@@ -211,7 +271,47 @@ function groupFor(p) {
           {{ p.label }} <span class="text-slate-400 normal-case">({{ p.ratioLabel }})</span>
         </h2>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div v-for="ad in groupFor(p)" :key="ad.id" class="bg-white rounded-xl border border-slate-200 p-4 flex flex-col gap-3">
+          <template v-for="ad in groupFor(p)" :key="ad.id">
+          <div v-if="editingId === ad.id" class="bg-white rounded-xl border border-indigo-200 p-4 flex flex-col gap-3">
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-medium text-slate-600">Image</label>
+              <div class="flex items-center gap-2">
+                <label class="shrink-0 text-xs font-semibold text-indigo-600 border border-indigo-200 rounded-md px-3 py-1.5 cursor-pointer hover:bg-indigo-50">
+                  {{ editUploading ? "Uploading..." : "Change file" }}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    class="hidden"
+                    @change="handleEditFileSelected"
+                    :disabled="editUploading"
+                  />
+                </label>
+              </div>
+              <div v-if="editImageUrl" class="mt-1 h-20 w-fit rounded-md overflow-hidden border border-slate-200 bg-slate-50">
+                <img :src="editImageUrl" alt="" class="h-full w-auto object-contain" />
+              </div>
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-medium text-slate-600">Partner URL</label>
+              <input
+                class="border border-slate-300 rounded-md px-2 py-1.5 text-sm"
+                v-model="editPartnerUrl"
+                placeholder="https://partner-site.com"
+              />
+            </div>
+            <p v-if="editError" class="text-sm text-red-600">{{ editError }}</p>
+            <div class="flex items-center gap-3">
+              <button
+                @click="handleSaveEdit(ad)"
+                :disabled="editSaving || editUploading"
+                class="text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 rounded-md px-3 py-1.5"
+              >
+                {{ editSaving ? "Saving..." : "Save" }}
+              </button>
+              <button @click="cancelEdit" class="text-sm text-slate-500 hover:underline">Cancel</button>
+            </div>
+          </div>
+          <div v-else class="bg-white rounded-xl border border-slate-200 p-4 flex flex-col gap-3">
             <div class="w-full h-32 rounded-md overflow-hidden bg-slate-100 flex items-center justify-center">
               <img :src="ad.imageUrl" alt="" class="max-w-full max-h-full object-contain" />
             </div>
@@ -228,12 +328,14 @@ function groupFor(p) {
               </span>
             </div>
             <div class="flex items-center gap-3">
+              <button @click="startEdit(ad)" class="text-sm text-indigo-600 hover:underline">Edit</button>
               <button @click="handleToggleActive(ad)" class="text-sm text-indigo-600 hover:underline">
                 {{ ad.active ? "Deactivate" : "Activate" }}
               </button>
               <button @click="handleDelete(ad.id)" class="text-sm text-red-600 hover:underline">Delete</button>
             </div>
           </div>
+          </template>
         </div>
       </div>
     </template>
