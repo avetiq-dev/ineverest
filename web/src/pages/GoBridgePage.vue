@@ -81,6 +81,8 @@ onMounted(async () => {
 
   if (env.value === "browser") {
     redirectTimer = setTimeout(() => window.location.replace(data.partnerUrl), REDIRECT_DELAY_MS);
+  } else if (env.value.startsWith("in_app")) {
+    openInBrowser();
   }
 });
 
