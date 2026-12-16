@@ -132,7 +132,9 @@ onMounted(async () => {
             <div class="min-w-0 flex-1">
               <p class="text-slate-800 truncate">{{ hostOf(c.partnerUrl) }}</p>
               <p class="text-xs text-slate-500 truncate">{{ placementLabel(c.placement) }} · {{ c.path }}</p>
-              <p class="text-[11px] text-slate-400">{{ formatYerevanDateTime(c.createdAt) }}</p>
+              <p class="text-[11px] text-slate-400">
+                {{ formatYerevanDateTime(c.createdAt) }} · <span class="font-mono">{{ c.ip ?? "—" }}</span>
+              </p>
             </div>
           </li>
         </ul>
@@ -145,6 +147,7 @@ onMounted(async () => {
                 <th class="py-2 pr-4">Placement</th>
                 <th class="py-2 pr-4">Locale</th>
                 <th class="py-2 pr-4">From page</th>
+                <th class="py-2 pr-4">IP</th>
               </tr>
             </thead>
             <tbody>
@@ -164,6 +167,7 @@ onMounted(async () => {
                 <td class="py-2 pr-4 whitespace-nowrap">{{ placementLabel(c.placement) }}</td>
                 <td class="py-2 pr-4">{{ c.locale }}</td>
                 <td class="py-2 pr-4 max-w-[200px] truncate">{{ c.path }}</td>
+                <td class="py-2 pr-4 font-mono text-xs">{{ c.ip ?? "—" }}</td>
               </tr>
             </tbody>
           </table>
