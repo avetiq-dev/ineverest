@@ -7,7 +7,6 @@ import { preloadImage } from "../../lib/useImageReady";
 const FULL_PAGE_SHOW_DELAY_MS = 1500;
 const FULL_PAGE_AUTO_DISMISS_MS = 8000;
 const REWARDED_CLOSE_DELAY_MS = 5000;
-const REWARDED_AUTO_DISMISS_MS = 20000;
 
 const props = defineProps({
   fullPageAd: { type: Object, default: null },
@@ -140,7 +139,6 @@ function setupActiveTimers() {
     }, 1000);
     activeTimers.push(setTimeout(() => clearInterval(activeInterval), REWARDED_CLOSE_DELAY_MS));
     activeTimers.push(setTimeout(() => (canClose.value = true), REWARDED_CLOSE_DELAY_MS));
-    activeTimers.push(setTimeout(() => dismissActive("rewarded"), REWARDED_AUTO_DISMISS_MS));
     return;
   }
 
