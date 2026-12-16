@@ -5,7 +5,7 @@ import { defaultLocale, getDictionary, isLocale } from "../i18n";
 import { getAdById, trackClick } from "../lib/api";
 import { trackAdClick, trackPageView } from "../lib/fbPixel";
 
-const REDIRECT_DELAY_MS = 3000;
+const REDIRECT_DELAY_MS = 2000;
 
 // User agents of the built-in browsers in the Facebook, Messenger and Instagram apps.
 const IN_APP_RE = /FBAN|FBAV|FB_IAB|FBIOS|FB4A|FBSV|Messenger|Instagram/i;
