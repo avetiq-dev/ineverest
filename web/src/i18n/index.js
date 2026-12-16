@@ -1,8 +1,31 @@
 export const locales = ["hy", "ru", "en"];
 export const defaultLocale = "hy";
 
+const SAVED_LOCALE_KEY = "locale";
+
 export function isLocale(value) {
   return locales.includes(value);
+}
+
+export function getSavedLocale() {
+  try {
+    const saved = localStorage.getItem(SAVED_LOCALE_KEY);
+    return isLocale(saved) ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveLocale(locale) {
+  try {
+    if (isLocale(locale)) localStorage.setItem(SAVED_LOCALE_KEY, locale);
+  } catch {
+    // ignore (e.g. private browsing storage restrictions)
+  }
+}
+
+export function getPreferredLocale() {
+  return getSavedLocale() || defaultLocale;
 }
 
 const dictionaries = {

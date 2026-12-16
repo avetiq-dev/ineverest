@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from "vue-router";
-import { defaultLocale, isLocale } from "./i18n";
+import { getPreferredLocale, isLocale } from "./i18n";
 
 // History mode (not hash mode): nginx on the droplet serves this as a static
 // SPA with a `try_files $uri /index.html;` fallback, so clean URLs like
@@ -7,12 +7,12 @@ import { defaultLocale, isLocale } from "./i18n";
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: "/", redirect: `/${defaultLocale}` },
+    { path: "/", redirect: () => `/${getPreferredLocale()}` },
     { path: "/go/:adId", name: "go", component: () => import("./pages/GoBridgePage.vue") },
     {
       path: "/:locale",
       component: () => import("./pages/LocaleLayout.vue"),
-      beforeEnter: (to, _from, next) => (isLocale(to.params.locale) ? next() : next(`/${defaultLocale}`)),
+      beforeEnter: (to, _from, next) => (isLocale(to.params.locale) ? next() : next(`/${getPreferredLocale()}`)),
       children: [
         { path: "", name: "home", component: () => import("./pages/HomePage.vue") },
         { path: "category/:slug", name: "category", component: () => import("./pages/CategoryPage.vue") },
@@ -20,7 +20,7 @@ const router = createRouter({
         { path: "privacy", name: "privacy", component: () => import("./pages/PrivacyPage.vue") },
       ],
     },
-    { path: "/:pathMatch(.*)*", redirect: `/${defaultLocale}` },
+    { path: "/:pathMatch(.*)*", redirect: () => `/${getPreferredLocale()}` },
   ],
 });
 

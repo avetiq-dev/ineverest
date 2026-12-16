@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, onUnmounted, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import { adHref } from "../../lib/adLink";
 import { preloadImage } from "../../lib/useImageReady";
 
@@ -22,6 +23,7 @@ const props = defineProps({
 
 const emit = defineEmits(["request-rewarded"]);
 
+const route = useRoute();
 const active = ref(null);
 const canClose = ref(true);
 const closeCountdown = ref(0);
@@ -149,6 +151,16 @@ watch(() => [props.fullPageAd, props.rewardedAd, props.rewardedDelaySeconds, pro
   immediate: true,
 });
 watch(active, setupActiveTimers);
+
+watch(
+  () => route.fullPath,
+  () => {
+    active.value = null;
+    clearTimeout(repeatTimer);
+    rewardedShownOnce = false;
+    setupSelection();
+  }
+);
 
 onMounted(() => {});
 onUnmounted(() => {

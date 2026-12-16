@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { t } from "../i18n";
+import { saveLocale, t } from "../i18n";
 import { getAd, trackVisit } from "../lib/api";
 import { useSettings } from "../lib/useSettings";
 import { trackPageView } from "../lib/fbPixel";
@@ -50,6 +50,8 @@ async function refreshRewarded() {
 }
 
 onMounted(loadAds);
+
+watch(locale, (l) => saveLocale(l), { immediate: true });
 
 watch(
   () => route.fullPath,

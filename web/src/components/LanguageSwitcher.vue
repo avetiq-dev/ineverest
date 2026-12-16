@@ -15,19 +15,18 @@ function switchTo(next) {
   const rest = route.path.replace(/^\/(hy|ru|en)/, "") || "/";
   router.push(`/${next}${rest === "/" ? "" : rest}`);
 }
+
+function handleChange(event) {
+  switchTo(event.target.value);
+}
 </script>
 
 <template>
-  <div class="flex items-center gap-1 text-sm">
-    <button
-      v-for="l in locales"
-      :key="l"
-      @click="switchTo(l)"
-      :class="`px-2 py-1 rounded-md font-medium transition-colors ${
-        l === locale ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-200'
-      }`"
-    >
-      {{ labels[l] }}
-    </button>
-  </div>
+  <select
+    :value="locale"
+    @change="handleChange"
+    class="text-sm font-medium text-slate-600 bg-transparent border border-slate-300 rounded-md px-2 py-1 cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500"
+  >
+    <option v-for="l in locales" :key="l" :value="l">{{ labels[l] }}</option>
+  </select>
 </template>
