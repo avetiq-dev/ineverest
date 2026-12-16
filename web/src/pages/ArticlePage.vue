@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from "vue";
-import { useRoute, RouterLink } from "vue-router";
+import { useRoute } from "vue-router";
 import { t } from "../i18n";
 import { getArticle } from "../lib/api";
 import AdSlot from "../components/AdSlot.vue";
@@ -57,12 +57,12 @@ useSeoMeta({
 <template>
   <p v-if="notFound" class="text-center text-slate-500 dark:text-slate-400 py-20">{{ t(locale, "no_articles") }}</p>
   <article v-else-if="article" class="max-w-3xl mx-auto">
-    <RouterLink
-      :to="`/${locale}/category/${article.category.slug}`"
+    <a
+      :href="`/${locale}/category/${article.category.slug}`"
       class="text-xs font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-400"
     >
       {{ article.category.name }}
-    </RouterLink>
+    </a>
     <h1 class="text-3xl font-extrabold text-slate-900 dark:text-slate-100 mt-2 mb-3 leading-tight">{{ article.title }}</h1>
     <p class="text-sm text-slate-400 dark:text-slate-500 mb-6">
       {{ t(locale, "published_on") }} {{ createdAtDate.toLocaleDateString(locale) }}
@@ -117,9 +117,9 @@ useSeoMeta({
     </div>
 
     <div class="mt-8">
-      <RouterLink :to="`/${locale}`" class="text-indigo-600 dark:text-indigo-400 font-medium hover:underline">
+      <a :href="`/${locale}`" class="text-indigo-600 dark:text-indigo-400 font-medium hover:underline">
         &larr; {{ t(locale, "back_home") }}
-      </RouterLink>
+      </a>
     </div>
   </article>
 </template>

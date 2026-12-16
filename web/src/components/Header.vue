@@ -1,6 +1,5 @@
 <script setup>
 import { onMounted, onUnmounted, ref, watch } from "vue";
-import { RouterLink } from "vue-router";
 import { t } from "../i18n";
 import { getCategories } from "../lib/api";
 import LanguageSwitcher from "./LanguageSwitcher.vue";
@@ -46,26 +45,26 @@ onUnmounted(() => window.removeEventListener("top-anchor-dismissed", handleDismi
     <div class="h-[3px] bg-gradient-to-r from-indigo-600 via-violet-500 to-indigo-600" />
     <div class="max-w-6xl mx-auto px-4">
       <div class="flex items-center justify-between h-16 md:h-20 gap-4">
-        <RouterLink :to="`/${locale}`" class="flex items-center shrink-0">
+        <a :href="`/${locale}`" class="flex items-center shrink-0">
           <img src="/logo.png" :alt="t(locale, 'siteName')" class="h-9 md:h-16 w-auto dark:hidden" />
           <img src="/logo-dark.png" :alt="t(locale, 'siteName')" class="h-9 md:h-16 w-auto hidden dark:block" />
-        </RouterLink>
+        </a>
 
         <nav class="hidden md:flex items-center gap-1 text-sm font-semibold text-slate-600 dark:text-slate-300">
-          <RouterLink
-            :to="`/${locale}`"
+          <a
+            :href="`/${locale}`"
             class="px-3 py-2 rounded-md hover:text-indigo-700 hover:bg-indigo-50 dark:hover:text-indigo-400 dark:hover:bg-slate-800 transition-colors"
           >
             {{ t(locale, "nav_home") }}
-          </RouterLink>
-          <RouterLink
+          </a>
+          <a
             v-for="c in navCategories"
             :key="c.slug"
-            :to="`/${locale}/category/${c.slug}`"
+            :href="`/${locale}/category/${c.slug}`"
             class="px-3 py-2 rounded-md hover:text-indigo-700 hover:bg-indigo-50 dark:hover:text-indigo-400 dark:hover:bg-slate-800 transition-colors"
           >
             {{ c.name }}
-          </RouterLink>
+          </a>
         </nav>
 
         <div class="flex items-center gap-3">

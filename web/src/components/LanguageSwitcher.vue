@@ -1,5 +1,5 @@
 <script setup>
-import { useRoute, useRouter } from "vue-router";
+import { useRoute } from "vue-router";
 import { locales } from "../i18n";
 
 defineProps({
@@ -9,11 +9,10 @@ defineProps({
 const labels = { hy: "ՀԱՅ", ru: "РУС", en: "ENG" };
 
 const route = useRoute();
-const router = useRouter();
 
 function switchTo(next) {
   const rest = route.path.replace(/^\/(hy|ru|en)/, "") || "/";
-  router.push(`/${next}${rest === "/" ? "" : rest}`);
+  window.location.href = `/${next}${rest === "/" ? "" : rest}`;
 }
 
 function handleChange(event) {
