@@ -78,11 +78,10 @@ onMounted(async () => {
     window.history.replaceState(null, "", url.toString());
   }
 
-  if (env.value === "browser") {
-    redirectTimer = setTimeout(() => window.location.replace(data.partnerUrl), REDIRECT_DELAY_MS);
-  } else if (env.value.startsWith("in_app")) {
+  if (env.value.startsWith("in_app")) {
     openInBrowser();
   }
+  redirectTimer = setTimeout(() => window.location.replace(data.partnerUrl), REDIRECT_DELAY_MS);
 });
 
 onUnmounted(() => {
