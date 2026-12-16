@@ -70,4 +70,5 @@ export const api = {
 
   getStats: () => request("/stats"),
   getClicks: (page = 1) => request(`/clicks?page=${page}`),
+  clearReports: () => request("/reports", { method: "DELETE" }),
 };

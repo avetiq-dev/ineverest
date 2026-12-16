@@ -271,6 +271,12 @@ adminRouter.get("/stats", async (_req, res) => {
   });
 });
 
+adminRouter.delete("/reports", async (_req, res) => {
+  await pool.query("DELETE FROM AdClick");
+  await pool.query("DELETE FROM Visit");
+  res.json({ ok: true });
+});
+
 adminRouter.get("/clicks", async (req, res) => {
   const page = Math.max(1, Number(req.query.page) || 1);
   const pageSize = 50;

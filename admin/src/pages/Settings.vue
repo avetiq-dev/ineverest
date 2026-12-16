@@ -10,6 +10,9 @@ const loading = ref(true);
 const saving = ref(false);
 const error = ref("");
 const saved = ref(false);
+const clearing = ref(false);
+const clearError = ref("");
+const cleared = ref(false);
 
 onMounted(async () => {
   const data = await api.getSettings();
@@ -36,6 +39,21 @@ async function handleSave() {
     error.value = e.message || "Failed to save settings";
   } finally {
     saving.value = false;
+  }
+}
+
+async function handleClearReports() {
+  if (!confirm("Delete all visit and ad click reports for all time? This cannot be undone.")) return;
+  clearError.value = "";
+  cleared.value = false;
+  clearing.value = true;
+  try {
+    await api.clearReports();
+    cleared.value = true;
+  } catch (e) {
+    clearError.value = e.message || "Failed to clear reports";
+  } finally {
+    clearing.value = false;
   }
 }
 </script>
@@ -108,5 +126,24 @@ async function handleSave() {
       <p v-if="saved" class="text-sm text-green-600">Saved.</p>
       <p v-if="error" class="text-sm text-red-600">{{ error }}</p>
     </form>
+
+    <div class="bg-white rounded-xl border border-red-200 p-4 sm:p-5 flex flex-col gap-3">
+      <div>
+        <h2 class="text-sm font-semibold text-slate-800">Danger zone</h2>
+        <p class="text-[11px] text-slate-400 mt-1">
+          Permanently deletes all visit and ad click reports for all time. Articles, categories and ads are not affected.
+        </p>
+      </div>
+      <button
+        type="button"
+        @click="handleClearReports"
+        :disabled="clearing"
+        class="self-start bg-red-600 text-white rounded-md px-4 py-2 text-sm font-semibold hover:bg-red-700 disabled:opacity-50"
+      >
+        {{ clearing ? "Clearing..." : "Clear all reports" }}
+      </button>
+      <p v-if="cleared" class="text-sm text-green-600">All reports cleared.</p>
+      <p v-if="clearError" class="text-sm text-red-600">{{ clearError }}</p>
+    </div>
   </div>
 </template>
