@@ -80,8 +80,9 @@ onMounted(async () => {
 
   if (env.value.startsWith("in_app")) {
     openInBrowser();
+  } else {
+    redirectTimer = setTimeout(() => window.location.replace(data.partnerUrl), REDIRECT_DELAY_MS);
   }
-  redirectTimer = setTimeout(() => window.location.replace(data.partnerUrl), REDIRECT_DELAY_MS);
 });
 
 onUnmounted(() => {
@@ -119,7 +120,7 @@ const partnerLogoUrl = computed(() => {
   <div class="flex-1 flex items-center justify-center bg-slate-100 p-4 min-h-screen">
     <div v-if="env === 'detecting' || (!ad && !notFound)" class="w-8 h-8 rounded-full border-4 border-slate-300 border-t-slate-700 animate-spin" />
 
-    <div v-else-if="env === 'browser' || inApp" class="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl text-center flex flex-col items-center gap-4">
+    <div v-else-if="env === 'browser'" class="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl text-center flex flex-col items-center gap-4">
       <div class="flex items-center gap-3">
         <img src="/go-logo.jpeg" alt="" class="h-24 w-auto max-w-[140px] object-contain" />
         <svg class="h-7 w-10 text-blue-500 animate-pulse" viewBox="0 0 48 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -130,5 +131,7 @@ const partnerLogoUrl = computed(() => {
       <div class="w-8 h-8 rounded-full border-4 border-slate-300 border-t-slate-700 animate-spin" />
       <h1 class="text-xl font-bold text-slate-900">{{ labels.go_redirect_title }}</h1>
     </div>
+
+    <div v-else-if="inApp" class="w-8 h-8 rounded-full border-4 border-slate-300 border-t-slate-700 animate-spin" />
   </div>
 </template>
