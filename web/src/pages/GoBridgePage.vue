@@ -41,7 +41,6 @@ const labels = getDictionary(locale);
 const notFound = ref(false);
 const ad = ref(null);
 const env = ref("detecting");
-const copied = ref(false);
 let redirectTimer = null;
 
 onMounted(async () => {
@@ -104,21 +103,6 @@ function openInBrowser() {
   }
 }
 
-async function copyLink() {
-  try {
-    await navigator.clipboard.writeText(window.location.href);
-  } catch {
-    const input = document.createElement("input");
-    input.value = window.location.href;
-    document.body.appendChild(input);
-    input.select();
-    document.execCommand("copy");
-    input.remove();
-  }
-  copied.value = true;
-  setTimeout(() => (copied.value = false), 2500);
-}
-
 const inApp = computed(() => env.value.startsWith("in_app"));
 
 const partnerLogoUrl = computed(() => {
@@ -136,7 +120,7 @@ const partnerLogoUrl = computed(() => {
   <div class="flex-1 flex items-center justify-center bg-slate-100 p-4 min-h-screen">
     <div v-if="env === 'detecting' || (!ad && !notFound)" class="w-8 h-8 rounded-full border-4 border-slate-300 border-t-slate-700 animate-spin" />
 
-    <div v-else-if="env === 'browser'" class="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl text-center flex flex-col items-center gap-4">
+    <div v-else-if="env === 'browser' || inApp" class="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl text-center flex flex-col items-center gap-4">
       <div class="flex items-center gap-3">
         <img src="/go-logo.jpeg" alt="" class="h-24 w-auto max-w-[140px] object-contain" />
         <svg class="h-7 w-10 text-blue-500 animate-pulse" viewBox="0 0 48 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -146,31 +130,6 @@ const partnerLogoUrl = computed(() => {
       </div>
       <div class="w-8 h-8 rounded-full border-4 border-slate-300 border-t-slate-700 animate-spin" />
       <h1 class="text-xl font-bold text-slate-900">{{ labels.go_redirect_title }}</h1>
-    </div>
-
-    <div v-if="inApp" role="dialog" aria-modal="true" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 p-4">
-      <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl text-center flex flex-col gap-4">
-        <div class="flex items-center justify-center gap-3">
-          <img src="/go-logo.jpeg" alt="" class="h-24 w-auto max-w-[140px] object-contain" />
-          <svg class="h-7 w-10 text-blue-500 animate-pulse" viewBox="0 0 48 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M2 12H44M44 12L33 2M44 12L33 22" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-          <img v-if="partnerLogoUrl" :src="partnerLogoUrl" alt="" class="h-12 w-12 object-contain rounded-lg" />
-          <div v-else class="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-2xl">🌐</div>
-        </div>
-        <h1 class="text-xl font-bold text-slate-900">{{ labels.go_inapp_title }}</h1>
-        <p class="text-slate-600">{{ labels.go_inapp_text }}</p>
-        <button @click="openInBrowser" class="rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-700">
-          {{ labels.go_open_browser }}
-        </button>
-        <button @click="copyLink" class="rounded-lg border border-slate-300 px-5 py-3 font-semibold text-slate-700 hover:bg-slate-50">
-          {{ copied ? labels.go_copied : labels.go_copy_link }}
-        </button>
-        <p class="text-sm text-slate-500">
-          {{ env === "in_app_android" ? labels.go_inapp_hint_android : labels.go_inapp_hint_ios }}
-        </p>
-        <a :href="homeHref" class="text-sm text-slate-500 underline">{{ labels.go_back }}</a>
-      </div>
     </div>
   </div>
 </template>
