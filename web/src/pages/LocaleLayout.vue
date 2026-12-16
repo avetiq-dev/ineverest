@@ -45,6 +45,10 @@ function handleTopAnchorDismissed() {
   topAd.value = null;
 }
 
+async function refreshRewarded() {
+  rewardedAd.value = await getAd("rewarded", "portrait");
+}
+
 onMounted(loadAds);
 
 watch(
@@ -76,6 +80,9 @@ watch(
       :locale="locale"
       :rewarded-delay-seconds="settings.rewardedDelaySeconds"
       :rewarded-scroll-percent="settings.rewardedScrollPercent"
+      :rewarded-repeat-enabled="settings.rewardedRepeatEnabled"
+      :rewarded-repeat-seconds="settings.rewardedRepeatSeconds"
+      @request-rewarded="refreshRewarded"
     />
   </div>
 </template>

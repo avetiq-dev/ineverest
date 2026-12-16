@@ -16,7 +16,11 @@ const props = defineProps({
   locale: { type: String, required: true },
   rewardedDelaySeconds: { type: Number, required: true },
   rewardedScrollPercent: { type: Number, required: true },
+  rewardedRepeatEnabled: { type: Boolean, default: false },
+  rewardedRepeatSeconds: { type: Number, default: 30 },
 });
+
+const emit = defineEmits(["request-rewarded"]);
 
 const active = ref(null);
 const canClose = ref(true);
@@ -25,6 +29,8 @@ const closeCountdown = ref(0);
 let selectionCleanup = null;
 let activeTimers = [];
 let activeInterval = null;
+let repeatTimer = null;
+let rewardedShownOnce = false;
 
 function setupSelection() {
   selectionCleanup?.();
@@ -49,6 +55,21 @@ function setupSelection() {
     return;
   }
 
+  if (rewardedShownOnce) {
+    // Repeat show: the page/scroll gating already happened once, so just wait
+    // for the (freshly fetched, randomly picked) image to preload and show it.
+    let cancelled = false;
+    preloadImage(chosen.ad.imageUrl).then((loaded) => {
+      if (cancelled || !loaded) return;
+      active.value = chosen;
+      canClose.value = false;
+    });
+    selectionCleanup = () => {
+      cancelled = true;
+    };
+    return;
+  }
+
   let minDelayPassed = false;
   let scrolledEnough = false;
   let imageLoaded = false;
@@ -58,6 +79,7 @@ function setupSelection() {
   function tryShow() {
     if (cancelled || shown || !minDelayPassed || !scrolledEnough || !imageLoaded) return;
     shown = true;
+    rewardedShownOnce = true;
     active.value = chosen;
     canClose.value = false;
   }
@@ -91,6 +113,16 @@ function setupSelection() {
   };
 }
 
+function dismissActive(kind) {
+  active.value = null;
+  if (kind === "rewarded" && props.rewardedRepeatEnabled) {
+    clearTimeout(repeatTimer);
+    repeatTimer = setTimeout(() => {
+      emit("request-rewarded");
+    }, Math.max(1, props.rewardedRepeatSeconds) * 1000);
+  }
+}
+
 function setupActiveTimers() {
   activeTimers.forEach(clearTimeout);
   activeTimers = [];
@@ -106,7 +138,7 @@ function setupActiveTimers() {
     }, 1000);
     activeTimers.push(setTimeout(() => clearInterval(activeInterval), REWARDED_CLOSE_DELAY_MS));
     activeTimers.push(setTimeout(() => (canClose.value = true), REWARDED_CLOSE_DELAY_MS));
-    activeTimers.push(setTimeout(() => (active.value = null), REWARDED_AUTO_DISMISS_MS));
+    activeTimers.push(setTimeout(() => dismissActive("rewarded"), REWARDED_AUTO_DISMISS_MS));
     return;
   }
 
@@ -123,10 +155,11 @@ onUnmounted(() => {
   selectionCleanup?.();
   activeTimers.forEach(clearTimeout);
   if (activeInterval) clearInterval(activeInterval);
+  clearTimeout(repeatTimer);
 });
 
 function handleCloseClick() {
-  if (canClose.value) active.value = null;
+  if (canClose.value) dismissActive(active.value?.kind);
 }
 </script>
 
@@ -136,20 +169,22 @@ function handleCloseClick() {
       <span class="self-start text-[10px] font-semibold uppercase tracking-widest text-white/70">
         {{ label }}
       </span>
-      <button
-        @click="handleCloseClick"
-        :aria-label="closeLabel"
-        :disabled="!canClose"
-        aria-live="polite"
-        :class="`absolute -top-8 right-0 flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold shadow transition-colors ${
-          canClose ? 'bg-white text-slate-800 hover:bg-slate-100' : 'bg-white/70 text-slate-700 cursor-not-allowed'
-        }`"
-      >
-        {{ canClose ? "×" : closeCountdown }}
-      </button>
-      <a :href="adHref(active.ad.id, locale)" rel="sponsored noopener noreferrer" target="_blank" class="block max-h-[80vh]">
-        <img :src="active.ad.imageUrl" alt="" class="max-w-full max-h-[80vh] object-contain rounded-lg shadow-2xl" />
-      </a>
+      <div class="relative max-h-[80vh]">
+        <a :href="adHref(active.ad.id, locale)" rel="sponsored noopener noreferrer" target="_blank" class="block max-h-[80vh]">
+          <img :src="active.ad.imageUrl" alt="" class="max-w-full max-h-[80vh] object-contain rounded-lg shadow-2xl" />
+        </a>
+        <button
+          @click="handleCloseClick"
+          :aria-label="closeLabel"
+          :disabled="!canClose"
+          aria-live="polite"
+          :class="`absolute top-1.5 right-1.5 flex items-center justify-center w-5 h-5 rounded-full text-[11px] leading-none font-semibold shadow transition-colors ${
+            canClose ? 'bg-white text-slate-800 hover:bg-slate-100' : 'bg-white/70 text-slate-700 cursor-not-allowed'
+          }`"
+        >
+          {{ canClose ? "×" : closeCountdown }}
+        </button>
+      </div>
       <div v-if="active.kind === 'rewarded'" class="w-full h-1 bg-white/20 rounded-full overflow-hidden">
         <div
           class="h-full bg-white rounded-full transition-[width] duration-1000 ease-linear"

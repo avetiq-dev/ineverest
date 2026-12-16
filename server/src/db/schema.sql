@@ -70,8 +70,10 @@ CREATE TABLE IF NOT EXISTS `Visit` (
 CREATE TABLE IF NOT EXISTS `Setting` (
   `id` VARCHAR(64) PRIMARY KEY DEFAULT 'singleton',
   `rewardedDelaySeconds` INT NOT NULL DEFAULT 5,
-  `rewardedScrollPercent` INT NOT NULL DEFAULT 50
+  `rewardedScrollPercent` INT NOT NULL DEFAULT 50,
+  `rewardedRepeatEnabled` BOOLEAN NOT NULL DEFAULT FALSE,
+  `rewardedRepeatSeconds` INT NOT NULL DEFAULT 30
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-INSERT IGNORE INTO `Setting` (`id`, `rewardedDelaySeconds`, `rewardedScrollPercent`)
-VALUES ('singleton', 5, 50);
+INSERT IGNORE INTO `Setting` (`id`, `rewardedDelaySeconds`, `rewardedScrollPercent`, `rewardedRepeatEnabled`, `rewardedRepeatSeconds`)
+VALUES ('singleton', 5, 50, FALSE, 30);

@@ -107,8 +107,10 @@ publicRouter.get("/ads/:id", async (req, res) => {
 // --- Settings (public read, used by the overlay ad manager) ------------
 
 publicRouter.get("/settings", async (_req, res) => {
-  const [rows] = await pool.query("SELECT rewardedDelaySeconds, rewardedScrollPercent FROM Setting WHERE id = 'singleton' LIMIT 1");
-  res.json(rows[0] ?? { rewardedDelaySeconds: 5, rewardedScrollPercent: 50 });
+  const [rows] = await pool.query(
+    "SELECT rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds FROM Setting WHERE id = 'singleton' LIMIT 1"
+  );
+  res.json(rows[0] ?? { rewardedDelaySeconds: 5, rewardedScrollPercent: 50, rewardedRepeatEnabled: false, rewardedRepeatSeconds: 30 });
 });
 
 // --- Tracking ------------------------------------------------------------

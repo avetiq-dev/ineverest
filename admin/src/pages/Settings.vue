@@ -4,6 +4,8 @@ import { api } from "../lib/api.js";
 
 const rewardedDelaySeconds = ref(5);
 const rewardedScrollPercent = ref(50);
+const rewardedRepeatEnabled = ref(false);
+const rewardedRepeatSeconds = ref(30);
 const loading = ref(true);
 const saving = ref(false);
 const error = ref("");
@@ -13,6 +15,8 @@ onMounted(async () => {
   const data = await api.getSettings();
   rewardedDelaySeconds.value = data.rewardedDelaySeconds;
   rewardedScrollPercent.value = data.rewardedScrollPercent;
+  rewardedRepeatEnabled.value = !!data.rewardedRepeatEnabled;
+  rewardedRepeatSeconds.value = data.rewardedRepeatSeconds;
   loading.value = false;
 });
 
@@ -24,6 +28,8 @@ async function handleSave() {
     await api.updateSettings({
       rewardedDelaySeconds: Number(rewardedDelaySeconds.value),
       rewardedScrollPercent: Number(rewardedScrollPercent.value),
+      rewardedRepeatEnabled: !!rewardedRepeatEnabled.value,
+      rewardedRepeatSeconds: Number(rewardedRepeatSeconds.value),
     });
     saved.value = true;
   } catch (e) {
@@ -70,6 +76,26 @@ async function handleSave() {
         <p class="text-[11px] text-slate-400">
           The rewarded overlay also waits until the visitor has scrolled this far down the page.
         </p>
+      </div>
+
+      <div class="flex flex-col gap-1 border-t border-slate-100 pt-4">
+        <label class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer select-none">
+          <input type="checkbox" v-model="rewardedRepeatEnabled" class="accent-indigo-600" />
+          Repeat rewarded ad after it's closed
+        </label>
+        <div v-if="rewardedRepeatEnabled" class="flex flex-col gap-1 mt-2">
+          <label class="text-xs font-medium text-slate-600">Show again after (seconds)</label>
+          <input
+            type="number"
+            min="1"
+            class="border border-slate-300 rounded-md px-2 py-1.5 text-sm"
+            v-model="rewardedRepeatSeconds"
+            required
+          />
+          <p class="text-[11px] text-slate-400">
+            Once the rewarded overlay is dismissed, it will reappear (with a random active ad) after this many seconds.
+          </p>
+        </div>
       </div>
 
       <button

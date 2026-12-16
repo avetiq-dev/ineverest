@@ -4,6 +4,8 @@ import { getSettings } from "./api";
 const state = reactive({
   rewardedDelaySeconds: 5,
   rewardedScrollPercent: 50,
+  rewardedRepeatEnabled: false,
+  rewardedRepeatSeconds: 30,
   loaded: false,
 });
 

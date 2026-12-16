@@ -7,6 +7,7 @@ import { pool } from "../db/pool.js";
 import { requireAuth } from "../middleware/auth.js";
 import { createSessionToken, checkCredentials, SESSION_COOKIE_NAME } from "../lib/token.js";
 import { yerevanDateDaysAgoSql } from "../lib/time.js";
+import { compressUploadedImage } from "../lib/imageCompress.js";
 
 export const adminRouter = Router();
 
@@ -133,8 +134,9 @@ adminRouter.delete("/articles/:id", async (req, res) => {
   res.json({ ok: true });
 });
 
-adminRouter.post("/articles/upload", uploadArticleImage.single("image"), (req, res) => {
+adminRouter.post("/articles/upload", uploadArticleImage.single("image"), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: "image file is required" });
+  await compressUploadedImage(req.file.path, path.extname(req.file.filename));
   res.json({ imageUrl: `/uploads/articles/${req.file.filename}` });
 });
 
@@ -145,8 +147,9 @@ adminRouter.get("/ads", async (_req, res) => {
   res.json(rows);
 });
 
-adminRouter.post("/ads/upload", upload.single("image"), (req, res) => {
+adminRouter.post("/ads/upload", upload.single("image"), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: "image file is required" });
+  await compressUploadedImage(req.file.path, path.extname(req.file.filename));
   res.json({ imageUrl: `/uploads/ads/${req.file.filename}` });
 });
 
@@ -186,21 +189,29 @@ adminRouter.delete("/ads/:id", async (req, res) => {
 // --- Settings ------------------------------------------------------------
 
 adminRouter.get("/settings", async (_req, res) => {
-  const [rows] = await pool.query("SELECT rewardedDelaySeconds, rewardedScrollPercent FROM Setting WHERE id = 'singleton' LIMIT 1");
-  res.json(rows[0] ?? { rewardedDelaySeconds: 5, rewardedScrollPercent: 50 });
+  const [rows] = await pool.query(
+    "SELECT rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds FROM Setting WHERE id = 'singleton' LIMIT 1"
+  );
+  res.json(rows[0] ?? { rewardedDelaySeconds: 5, rewardedScrollPercent: 50, rewardedRepeatEnabled: false, rewardedRepeatSeconds: 30 });
 });
 
 adminRouter.put("/settings", async (req, res) => {
-  const { rewardedDelaySeconds, rewardedScrollPercent } = req.body || {};
+  const { rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds } = req.body || {};
   if (typeof rewardedDelaySeconds !== "number" || rewardedDelaySeconds < 0) {
     return res.status(400).json({ error: "rewardedDelaySeconds must be a non-negative number" });
   }
   if (typeof rewardedScrollPercent !== "number" || rewardedScrollPercent < 0 || rewardedScrollPercent > 100) {
     return res.status(400).json({ error: "rewardedScrollPercent must be between 0 and 100" });
   }
+  if (typeof rewardedRepeatEnabled !== "boolean") {
+    return res.status(400).json({ error: "rewardedRepeatEnabled must be a boolean" });
+  }
+  if (typeof rewardedRepeatSeconds !== "number" || rewardedRepeatSeconds < 1) {
+    return res.status(400).json({ error: "rewardedRepeatSeconds must be at least 1" });
+  }
   await pool.query(
-    "UPDATE Setting SET rewardedDelaySeconds = ?, rewardedScrollPercent = ? WHERE id = 'singleton'",
-    [rewardedDelaySeconds, rewardedScrollPercent]
+    "UPDATE Setting SET rewardedDelaySeconds = ?, rewardedScrollPercent = ?, rewardedRepeatEnabled = ?, rewardedRepeatSeconds = ? WHERE id = 'singleton'",
+    [rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds]
   );
   res.json({ ok: true });
 });
