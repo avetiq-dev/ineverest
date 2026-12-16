@@ -74,7 +74,7 @@ onMounted(async () => {
   trackPageView(pixelId);
   if (!url.searchParams.has("tracked")) {
     trackAdClick(pixelId, data.id);
-    trackClick(data.id, locale, route.path);
+    trackClick(data.id, locale, route.path, data.placement);
     url.searchParams.set("tracked", "1");
     window.history.replaceState(null, "", url.toString());
   }

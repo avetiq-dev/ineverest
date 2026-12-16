@@ -15,14 +15,20 @@ ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip,
 
 const props = defineProps({
   visitsByDay: { type: Array, default: () => [] },
+  uniqueVisitsByDay: { type: Array, default: () => [] },
   clicksByDay: { type: Array, default: () => [] },
+  uniqueClicksByDay: { type: Array, default: () => [] },
 });
 
 const showVisits = ref(true);
+const showUniqueVisits = ref(false);
 const showClicks = ref(true);
+const showUniqueClicks = ref(false);
 
 const VISITS_COLOR = "#4f46e5";
+const UNIQUE_VISITS_COLOR = "#06b6d4";
 const CLICKS_COLOR = "#f59e0b";
+const UNIQUE_CLICKS_COLOR = "#dc2626";
 
 function formatDateLabel(dateStr) {
   const d = new Date(`${dateStr}T00:00:00`);
@@ -43,7 +49,12 @@ function withAlpha(hex, alpha) {
 }
 
 const dates = computed(() => {
-  const set = new Set([...props.visitsByDay.map((d) => d.date), ...props.clicksByDay.map((d) => d.date)]);
+  const set = new Set([
+    ...props.visitsByDay.map((d) => d.date),
+    ...props.uniqueVisitsByDay.map((d) => d.date),
+    ...props.clicksByDay.map((d) => d.date),
+    ...props.uniqueClicksByDay.map((d) => d.date),
+  ]);
   return [...set].sort();
 });
 
@@ -73,6 +84,26 @@ const chartData = computed(() => {
       yAxisID: "y",
     });
   }
+  if (showUniqueVisits.value) {
+    datasets.push({
+      label: "Unique visits",
+      data: seriesFor(props.uniqueVisitsByDay),
+      borderColor: UNIQUE_VISITS_COLOR,
+      backgroundColor: withAlpha(UNIQUE_VISITS_COLOR, 0.08),
+      borderWidth: 2,
+      borderDash: [4, 3],
+      pointRadius: 0,
+      pointHoverRadius: 5,
+      pointHitRadius: 20,
+      pointBackgroundColor: UNIQUE_VISITS_COLOR,
+      pointHoverBackgroundColor: UNIQUE_VISITS_COLOR,
+      pointHoverBorderColor: "#fff",
+      pointHoverBorderWidth: 2,
+      tension: 0.3,
+      fill: false,
+      yAxisID: "y",
+    });
+  }
   if (showClicks.value) {
     datasets.push({
       label: "Clicks",
@@ -89,6 +120,26 @@ const chartData = computed(() => {
       pointHoverBorderWidth: 2,
       tension: 0.3,
       fill: true,
+      yAxisID: "y1",
+    });
+  }
+  if (showUniqueClicks.value) {
+    datasets.push({
+      label: "Unique clicks",
+      data: seriesFor(props.uniqueClicksByDay),
+      borderColor: UNIQUE_CLICKS_COLOR,
+      backgroundColor: withAlpha(UNIQUE_CLICKS_COLOR, 0.08),
+      borderWidth: 2,
+      borderDash: [4, 3],
+      pointRadius: 0,
+      pointHoverRadius: 5,
+      pointHitRadius: 20,
+      pointBackgroundColor: UNIQUE_CLICKS_COLOR,
+      pointHoverBackgroundColor: UNIQUE_CLICKS_COLOR,
+      pointHoverBorderColor: "#fff",
+      pointHoverBorderWidth: 2,
+      tension: 0.3,
+      fill: false,
       yAxisID: "y1",
     });
   }
@@ -125,14 +176,14 @@ const options = computed(() => ({
       grid: { display: false },
     },
     y: {
-      display: showVisits.value,
+      display: showVisits.value || showUniqueVisits.value,
       beginAtZero: true,
       position: "left",
       ticks: { precision: 0, font: { size: 11 }, color: VISITS_COLOR },
       grid: { display: false },
     },
     y1: {
-      display: showClicks.value,
+      display: showClicks.value || showUniqueClicks.value,
       beginAtZero: true,
       position: "right",
       ticks: { precision: 0, font: { size: 11 }, color: CLICKS_COLOR },
@@ -144,21 +195,31 @@ const options = computed(() => ({
 
 <template>
   <div class="flex flex-col gap-3">
-    <div class="flex items-center gap-5">
+    <div class="flex flex-wrap items-center gap-5">
       <label class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer select-none">
         <input type="checkbox" v-model="showVisits" class="accent-[#4f46e5]" />
         <span class="inline-block h-2.5 w-2.5 rounded-full" style="background:#4f46e5"></span>
         Visits
       </label>
       <label class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer select-none">
+        <input type="checkbox" v-model="showUniqueVisits" class="accent-[#06b6d4]" />
+        <span class="inline-block h-2.5 w-2.5 rounded-full" style="background:#06b6d4"></span>
+        Unique visits
+      </label>
+      <label class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer select-none">
         <input type="checkbox" v-model="showClicks" class="accent-[#f59e0b]" />
         <span class="inline-block h-2.5 w-2.5 rounded-full" style="background:#f59e0b"></span>
         Clicks
       </label>
+      <label class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer select-none">
+        <input type="checkbox" v-model="showUniqueClicks" class="accent-[#dc2626]" />
+        <span class="inline-block h-2.5 w-2.5 rounded-full" style="background:#dc2626"></span>
+        Unique clicks
+      </label>
     </div>
     <div style="height: 280px">
       <p
-        v-if="!showVisits && !showClicks"
+        v-if="!showVisits && !showUniqueVisits && !showClicks && !showUniqueClicks"
         class="h-full flex items-center justify-center text-sm text-slate-400"
       >
         Select at least one series above

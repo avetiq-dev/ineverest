@@ -48,9 +48,9 @@ export function trackVisit(path, locale, referrer) {
   }).catch(() => {});
 }
 
-export function trackClick(adId, locale, path) {
+export function trackClick(adId, locale, path, placement) {
   return request("/track/click", {
     method: "POST",
-    body: JSON.stringify({ adId, locale, path }),
+    body: JSON.stringify({ adId, locale, path, placement }),
   }).catch(() => {});
 }

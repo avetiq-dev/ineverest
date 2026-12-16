@@ -233,6 +233,12 @@ adminRouter.get("/stats", async (_req, res) => {
      GROUP BY DATE_FORMAT(createdAt, '%Y-%m-%d') ORDER BY date ASC`,
     [yerevanDateDaysAgoSql(13)]
   );
+  const [uniqueVisitsByDay] = await pool.query(
+    `SELECT DATE_FORMAT(createdAt, '%Y-%m-%d') AS date, COUNT(DISTINCT visitorId) AS count FROM Visit
+     WHERE createdAt >= ?
+     GROUP BY DATE_FORMAT(createdAt, '%Y-%m-%d') ORDER BY date ASC`,
+    [yerevanDateDaysAgoSql(13)]
+  );
   const [[{ totalClicks }]] = await pool.query("SELECT COUNT(*) AS totalClicks FROM AdClick");
   const [[{ uniqueClicks }]] = await pool.query(
     "SELECT COUNT(DISTINCT visitorId) AS uniqueClicks FROM AdClick WHERE visitorId IS NOT NULL"
@@ -240,6 +246,12 @@ adminRouter.get("/stats", async (_req, res) => {
   const [clicksByDay] = await pool.query(
     `SELECT DATE_FORMAT(createdAt, '%Y-%m-%d') AS date, COUNT(*) AS count FROM AdClick
      WHERE createdAt >= ?
+     GROUP BY DATE_FORMAT(createdAt, '%Y-%m-%d') ORDER BY date ASC`,
+    [yerevanDateDaysAgoSql(13)]
+  );
+  const [uniqueClicksByDay] = await pool.query(
+    `SELECT DATE_FORMAT(createdAt, '%Y-%m-%d') AS date, COUNT(DISTINCT visitorId) AS count FROM AdClick
+     WHERE createdAt >= ? AND visitorId IS NOT NULL
      GROUP BY DATE_FORMAT(createdAt, '%Y-%m-%d') ORDER BY date ASC`,
     [yerevanDateDaysAgoSql(13)]
   );
@@ -251,9 +263,11 @@ adminRouter.get("/stats", async (_req, res) => {
     byDevice,
     recentVisits,
     visitsByDay,
+    uniqueVisitsByDay,
     totalClicks,
     uniqueClicks,
     clicksByDay,
+    uniqueClicksByDay,
   });
 });
 

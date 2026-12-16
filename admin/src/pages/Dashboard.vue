@@ -38,9 +38,11 @@ const stats = ref({
   byDevice: [],
   recentVisits: [],
   visitsByDay: [],
+  uniqueVisitsByDay: [],
   totalClicks: 0,
   uniqueClicks: 0,
   clicksByDay: [],
+  uniqueClicksByDay: [],
 });
 
 const recentClicks = ref([]);
@@ -95,7 +97,12 @@ onMounted(async () => {
 
     <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5">
       <h2 class="font-semibold text-slate-800 mb-2">Traffic (last 14 days)</h2>
-      <TrafficChart :visits-by-day="stats.visitsByDay" :clicks-by-day="stats.clicksByDay" />
+      <TrafficChart
+        :visits-by-day="stats.visitsByDay"
+        :unique-visits-by-day="stats.uniqueVisitsByDay"
+        :clicks-by-day="stats.clicksByDay"
+        :unique-clicks-by-day="stats.uniqueClicksByDay"
+      />
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">

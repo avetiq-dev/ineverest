@@ -133,11 +133,19 @@ publicRouter.post("/track/visit", async (req, res) => {
 });
 
 publicRouter.post("/track/click", async (req, res) => {
-  const { adId, locale, path } = req.body || {};
+  const { adId, locale, path, placement } = req.body || {};
   if (!adId) return res.status(400).json({ error: "adId is required" });
+  let visitorId = req.cookies?.visitor_id;
+  if (!visitorId) {
+    visitorId = createId();
+    res.cookie("visitor_id", visitorId, { maxAge: 1000 * 60 * 60 * 24 * 365, httpOnly: true, sameSite: "lax" });
+  }
+  const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
+  const { browser, os, deviceType, country } = parseRequestMeta(ip, req.headers["user-agent"]);
   await pool.query(
-    `INSERT INTO AdClick (id, adId, locale, path, createdAt) VALUES (?, ?, ?, ?, ?)`,
-    [createId(), adId, resolveLocale(locale), path || "/", nowYerevanSql()]
+    `INSERT INTO AdClick (id, adId, locale, path, placement, visitorId, ip, country, browser, os, deviceType, createdAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [createId(), adId, resolveLocale(locale), path || "/", placement || null, visitorId, ip, country, browser, os, deviceType, nowYerevanSql()]
   );
   res.json({ ok: true });
 });
