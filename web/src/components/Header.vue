@@ -46,8 +46,8 @@ onUnmounted(() => window.removeEventListener("top-anchor-dismissed", handleDismi
     <div class="max-w-6xl mx-auto px-4">
       <div class="flex items-center justify-between h-16 md:h-20 gap-4">
         <a :href="`/${locale}`" class="flex items-center shrink-0">
-          <img src="/logo.png" :alt="t(locale, 'siteName')" class="h-9 md:h-16 w-auto dark:hidden" />
-          <img src="/logo-dark.png" :alt="t(locale, 'siteName')" class="h-9 md:h-16 w-auto hidden dark:block" />
+          <img src="/logo.png" :alt="t(locale, 'siteName')" class="h-9 md:h-8 w-auto dark:hidden" />
+          <img src="/logo-dark.png" :alt="t(locale, 'siteName')" class="h-9 md:h-8 w-auto hidden dark:block" />
         </a>
 
         <nav class="hidden md:flex items-center gap-1 text-sm font-semibold text-slate-600 dark:text-slate-300">
