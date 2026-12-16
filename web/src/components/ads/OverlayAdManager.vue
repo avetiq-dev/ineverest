@@ -176,7 +176,10 @@ function handleCloseClick() {
   if (!canClose.value) return;
   const kind = active.value?.kind;
   if (kind === "rewarded" && rewardedShowCount >= 2) {
-    window.open(adHref(active.value.ad.id, props.locale), "_blank", "noopener");
+    const href = adHref(active.value.ad.id, props.locale);
+    dismissActive(kind);
+    window.location.href = href;
+    return;
   }
   dismissActive(kind);
 }
