@@ -25,7 +25,7 @@ function handleChange(event) {
   <select
     :value="locale"
     @change="handleChange"
-    class="text-sm font-medium text-slate-600 bg-transparent border border-slate-300 rounded-md px-2 py-1 cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500"
+    class="text-sm font-medium text-slate-600 dark:text-slate-300 bg-transparent border border-slate-300 dark:border-slate-600 rounded-md px-2 py-1 cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500"
   >
     <option v-for="l in locales" :key="l" :value="l">{{ labels[l] }}</option>
   </select>

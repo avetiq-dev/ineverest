@@ -36,7 +36,7 @@ watch(
 </script>
 
 <template>
-  <p v-if="articles && articles.length === 0" class="text-center text-slate-500 py-20">
+  <p v-if="articles && articles.length === 0" class="text-center text-slate-500 dark:text-slate-400 py-20">
     {{ t(locale, "no_articles") }}
   </p>
   <div v-else-if="articles" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">

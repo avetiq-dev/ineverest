@@ -33,8 +33,8 @@ useSeoMeta({
 
 <template>
   <div>
-    <h1 class="text-2xl font-bold text-slate-900 mb-6">{{ categoryName }}</h1>
-    <p v-if="articles && articles.length === 0" class="text-slate-500">{{ t(locale, "no_articles") }}</p>
+    <h1 class="text-2xl font-bold text-slate-900 dark:text-slate-100 mb-6">{{ categoryName }}</h1>
+    <p v-if="articles && articles.length === 0" class="text-slate-500 dark:text-slate-400">{{ t(locale, "no_articles") }}</p>
     <div v-else-if="articles" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
       <template v-for="(a, i) in articles" :key="a.id">
         <ArticleCard

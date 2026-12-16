@@ -55,16 +55,16 @@ useSeoMeta({
 </script>
 
 <template>
-  <p v-if="notFound" class="text-center text-slate-500 py-20">{{ t(locale, "no_articles") }}</p>
+  <p v-if="notFound" class="text-center text-slate-500 dark:text-slate-400 py-20">{{ t(locale, "no_articles") }}</p>
   <article v-else-if="article" class="max-w-3xl mx-auto">
     <RouterLink
       :to="`/${locale}/category/${article.category.slug}`"
-      class="text-xs font-semibold uppercase tracking-wide text-indigo-600"
+      class="text-xs font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-400"
     >
       {{ article.category.name }}
     </RouterLink>
-    <h1 class="text-3xl font-extrabold text-slate-900 mt-2 mb-3 leading-tight">{{ article.title }}</h1>
-    <p class="text-sm text-slate-400 mb-6">
+    <h1 class="text-3xl font-extrabold text-slate-900 dark:text-slate-100 mt-2 mb-3 leading-tight">{{ article.title }}</h1>
+    <p class="text-sm text-slate-400 dark:text-slate-500 mb-6">
       {{ t(locale, "published_on") }} {{ createdAtDate.toLocaleDateString(locale) }}
     </p>
 
@@ -72,7 +72,7 @@ useSeoMeta({
       <ArticleImage :src="article.images?.cover" :alt="article.title" />
     </div>
 
-    <p class="text-lg text-slate-700 leading-relaxed mb-6">{{ article.intro }}</p>
+    <p class="text-lg text-slate-700 dark:text-slate-300 leading-relaxed mb-6">{{ article.intro }}</p>
 
     <AdSlot :locale="locale" />
 
@@ -81,8 +81,8 @@ useSeoMeta({
         <section class="flex flex-col gap-4">
           <ArticleImage v-if="article.showImages" :src="article.images?.sections?.[i]" :alt="section.subtitle" />
           <div>
-            <h2 class="text-xl font-bold text-slate-900 mb-2">{{ section.subtitle }}</h2>
-            <p class="text-slate-700 leading-relaxed whitespace-pre-line">{{ section.text }}</p>
+            <h2 class="text-xl font-bold text-slate-900 dark:text-slate-100 mb-2">{{ section.subtitle }}</h2>
+            <p class="text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">{{ section.text }}</p>
           </div>
         </section>
         <AdSlot v-if="i === 1" :locale="locale" />
@@ -90,10 +90,10 @@ useSeoMeta({
     </div>
 
     <div v-if="article.items && article.items.length > 0" class="mt-10">
-      <h2 class="text-xl font-bold text-slate-900 mb-4">{{ t(locale, "gift_ideas") }}</h2>
+      <h2 class="text-xl font-bold text-slate-900 dark:text-slate-100 mb-4">{{ t(locale, "gift_ideas") }}</h2>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
         <template v-for="(item, i) in article.items" :key="i">
-          <div class="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col">
+          <div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col">
             <ArticleImage
               v-if="article.showImages"
               :src="article.images?.items?.[i]"
@@ -101,8 +101,8 @@ useSeoMeta({
               aspect="aspect-[4/3]"
             />
             <div class="p-4 flex flex-col gap-1">
-              <span class="text-xs font-semibold text-indigo-600">{{ i + 1 }}. {{ item.name }}</span>
-              <p class="text-sm text-slate-600">{{ item.description }}</p>
+              <span class="text-xs font-semibold text-indigo-600 dark:text-indigo-400">{{ i + 1 }}. {{ item.name }}</span>
+              <p class="text-sm text-slate-600 dark:text-slate-400">{{ item.description }}</p>
             </div>
           </div>
           <div v-if="(i + 1) % 8 === 0" class="sm:col-span-2">
@@ -117,7 +117,7 @@ useSeoMeta({
     </div>
 
     <div class="mt-8">
-      <RouterLink :to="`/${locale}`" class="text-indigo-600 font-medium hover:underline">
+      <RouterLink :to="`/${locale}`" class="text-indigo-600 dark:text-indigo-400 font-medium hover:underline">
         &larr; {{ t(locale, "back_home") }}
       </RouterLink>
     </div>

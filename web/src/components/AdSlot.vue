@@ -26,11 +26,11 @@ onMounted(async () => {
     :img-class-name="`${sizeClasses} rounded-lg bg-slate-100 object-contain hover:opacity-90 transition-opacity`"
   />
   <div v-else class="flex flex-col gap-1">
-    <span class="self-start text-[10px] font-semibold uppercase tracking-widest text-slate-400">
+    <span class="self-start text-[10px] font-semibold uppercase tracking-widest text-slate-400 dark:text-slate-500">
       {{ t(locale, "ad_placeholder") }}
     </span>
     <div
-      :class="`${sizeClasses} flex flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-slate-300 bg-slate-100 text-slate-400 hover:border-slate-400 transition-colors`"
+      :class="`${sizeClasses} flex flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 hover:border-slate-400 dark:hover:border-slate-500 transition-colors`"
     >
       <span class="text-[11px]">{{ t(locale, "ad_placeholder_sub") }}</span>
     </div>
