@@ -99,9 +99,10 @@ publicRouter.get("/ads", async (req, res) => {
 
   const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
   if (await isBlacklistedIp(req.db, ip)) {
-    // Blacklisted visitors (e.g. ad-network reviewers) never see any real ad,
-    // in any placement - they always get this one fixed placeholder instead
-    // (seeded as the "blocked-ip-placeholder" Ad row per tenant).
+    // Blacklisted visitors (e.g. ad-network reviewers) never see the rewarded
+    // overlay at all, and get this one fixed placeholder instead for every
+    // other placement (seeded as the "blocked-ip-placeholder" Ad row per tenant).
+    if (placement === "rewarded") return res.json(null);
     const [rows] = await req.db.query("SELECT * FROM Ad WHERE id = 'blocked-ip-placeholder' AND active = 1 LIMIT 1");
     if (rows[0]) return res.json(rows[0]);
   }
