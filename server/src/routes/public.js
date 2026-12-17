@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { createId } from "@paralleldrive/cuid2";
-import { extractIp, parseRequestMeta } from "../lib/geo.js";
+import { extractIp, isBlacklistedIp, parseRequestMeta } from "../lib/geo.js";
 import { nowYerevanSql } from "../lib/time.js";
 
 export const publicRouter = Router();
@@ -96,6 +96,16 @@ publicRouter.get("/articles/:slug", async (req, res) => {
 publicRouter.get("/ads", async (req, res) => {
   const { placement, aspectRatio } = req.query;
   if (!placement) return res.status(400).json({ error: "placement is required" });
+
+  const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
+  if (await isBlacklistedIp(req.db, ip)) {
+    // Blacklisted visitors (e.g. ad-network reviewers) never see any real ad,
+    // in any placement - they always get this one fixed placeholder instead
+    // (seeded as the "blocked-ip-placeholder" Ad row per tenant).
+    const [rows] = await req.db.query("SELECT * FROM Ad WHERE id = 'blocked-ip-placeholder' AND active = 1 LIMIT 1");
+    if (rows[0]) return res.json(rows[0]);
+  }
+
   let sql = "SELECT * FROM Ad WHERE placement = ? AND active = 1";
   const params = [placement];
   if (aspectRatio) {
@@ -142,7 +152,7 @@ publicRouter.post("/track/visit", async (req, res) => {
 });
 
 publicRouter.post("/track/click", async (req, res) => {
-  const { adId, locale, path, placement } = req.body || {};
+  const { adId, locale, path, placement, clickId } = req.body || {};
   if (!adId) return res.status(400).json({ error: "adId is required" });
   let visitorId = req.cookies?.visitor_id;
   if (!visitorId) {
@@ -151,10 +161,25 @@ publicRouter.post("/track/click", async (req, res) => {
   }
   const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
   const { browser, os, deviceType, country } = parseRequestMeta(ip, req.headers["user-agent"]);
+  const id = clickId || createId();
   await req.db.query(
     `INSERT INTO AdClick (id, adId, locale, path, placement, visitorId, ip, country, browser, os, deviceType, createdAt)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [createId(), adId, resolveLocale(req, locale), path || "/", placement || null, visitorId, ip, country, browser, os, deviceType, nowYerevanSql()]
+    [id, adId, resolveLocale(req, locale), path || "/", placement || null, visitorId, ip, country, browser, os, deviceType, nowYerevanSql()]
   );
+  res.json({ ok: true, id });
+});
+
+// Reports whether an in-app-browser escape scheme (intent://, x-safari-,
+// instagram://extbrowser) actually backgrounded the host app (user tapped
+// "open") or left it in place (user dismissed the native prompt, or the
+// scheme no-op'd). See adLink.js for the visibilitychange/pagehide/blur
+// heuristic that decides which outcome to send.
+publicRouter.post("/track/click-outcome", async (req, res) => {
+  const { clickId, outcome } = req.body || {};
+  if (!clickId || !["opened", "declined"].includes(outcome)) {
+    return res.status(400).json({ error: "invalid clickId/outcome" });
+  }
+  await req.db.query("UPDATE AdClick SET escapeOutcome = ? WHERE id = ?", [outcome, clickId]);
   res.json({ ok: true });
 });

@@ -48,9 +48,28 @@ export function trackVisit(path, locale, referrer) {
   }).catch(() => {});
 }
 
-export function trackClick(adId, locale, path, placement) {
+export function trackClick(adId, locale, path, placement, clickId) {
   return request("/track/click", {
     method: "POST",
-    body: JSON.stringify({ adId, locale, path, placement }),
+    body: JSON.stringify({ adId, locale, path, placement, clickId }),
+  }).catch(() => {});
+}
+
+// Fired from a visibilitychange/pagehide/blur listener, i.e. right as the
+// page may be backgrounding or unloading - sendBeacon (unlike fetch) is
+// built to still deliver in that moment.
+export function trackClickOutcome(clickId, outcome) {
+  const url = `${API_BASE}/track/click-outcome`;
+  const body = JSON.stringify({ clickId, outcome });
+  if (navigator.sendBeacon) {
+    const blob = new Blob([body], { type: "application/json" });
+    if (navigator.sendBeacon(url, blob)) return;
+  }
+  fetch(url, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body,
+    keepalive: true,
   }).catch(() => {});
 }

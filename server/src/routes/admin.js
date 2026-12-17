@@ -6,7 +6,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { requireAuth } from "../middleware/auth.js";
 import { createSessionToken, checkCredentials, SESSION_COOKIE_NAME } from "../lib/token.js";
 import { tenants, getTenant, defaultTenantKey } from "../tenants.js";
-import { yerevanDateDaysAgoSql } from "../lib/time.js";
+import { yerevanDateDaysAgoSql, yerevanDateTimeHoursAgoSql } from "../lib/time.js";
 import { compressUploadedImage } from "../lib/imageCompress.js";
 
 export const adminRouter = Router();
@@ -186,7 +186,7 @@ adminRouter.post("/ads/upload", upload.single("image"), async (req, res) => {
 });
 
 adminRouter.post("/ads", async (req, res) => {
-  const { imageUrl, partnerUrl, placement, aspectRatio, active = true } = req.body || {};
+  const { imageUrl, partnerUrl, placement, aspectRatio, category = "casino", active = true } = req.body || {};
   if (!imageUrl || !partnerUrl || !placement || !aspectRatio) {
     return res.status(400).json({ error: "imageUrl, partnerUrl, placement and aspectRatio are required" });
   }
@@ -195,20 +195,20 @@ adminRouter.post("/ads", async (req, res) => {
   }
   const id = createId();
   await req.db.query(
-    "INSERT INTO Ad (id, imageUrl, partnerUrl, placement, aspectRatio, active) VALUES (?, ?, ?, ?, ?, ?)",
-    [id, imageUrl, partnerUrl, placement, aspectRatio, !!active]
+    "INSERT INTO Ad (id, imageUrl, partnerUrl, placement, aspectRatio, category, active) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    [id, imageUrl, partnerUrl, placement, aspectRatio, category, !!active]
   );
   res.json({ id });
 });
 
 adminRouter.put("/ads/:id", async (req, res) => {
-  const { imageUrl, partnerUrl, placement, aspectRatio, active } = req.body || {};
+  const { imageUrl, partnerUrl, placement, aspectRatio, category = "casino", active } = req.body || {};
   if (imageUrl && !isLocalUploadPath(imageUrl)) {
     return res.status(400).json({ error: "imageUrl must be an uploaded file, not a URL" });
   }
   await req.db.query(
-    "UPDATE Ad SET imageUrl = ?, partnerUrl = ?, placement = ?, aspectRatio = ?, active = ? WHERE id = ?",
-    [imageUrl, partnerUrl, placement, aspectRatio, !!active, req.params.id]
+    "UPDATE Ad SET imageUrl = ?, partnerUrl = ?, placement = ?, aspectRatio = ?, category = ?, active = ? WHERE id = ?",
+    [imageUrl, partnerUrl, placement, aspectRatio, category, !!active, req.params.id]
   );
   res.json({ ok: true });
 });
@@ -222,13 +222,21 @@ adminRouter.delete("/ads/:id", async (req, res) => {
 
 adminRouter.get("/settings", async (req, res) => {
   const [rows] = await req.db.query(
-    "SELECT rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds FROM Setting WHERE id = 'singleton' LIMIT 1"
+    "SELECT rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds, blacklistedIps FROM Setting WHERE id = 'singleton' LIMIT 1"
   );
-  res.json(rows[0] ?? { rewardedDelaySeconds: 5, rewardedScrollPercent: 50, rewardedRepeatEnabled: false, rewardedRepeatSeconds: 30 });
+  res.json(
+    rows[0] ?? {
+      rewardedDelaySeconds: 5,
+      rewardedScrollPercent: 50,
+      rewardedRepeatEnabled: false,
+      rewardedRepeatSeconds: 30,
+      blacklistedIps: "",
+    }
+  );
 });
 
 adminRouter.put("/settings", async (req, res) => {
-  const { rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds } = req.body || {};
+  const { rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds, blacklistedIps = "" } = req.body || {};
   if (typeof rewardedDelaySeconds !== "number" || rewardedDelaySeconds < 0) {
     return res.status(400).json({ error: "rewardedDelaySeconds must be a non-negative number" });
   }
@@ -241,9 +249,12 @@ adminRouter.put("/settings", async (req, res) => {
   if (typeof rewardedRepeatSeconds !== "number" || rewardedRepeatSeconds < 1) {
     return res.status(400).json({ error: "rewardedRepeatSeconds must be at least 1" });
   }
+  if (typeof blacklistedIps !== "string") {
+    return res.status(400).json({ error: "blacklistedIps must be a string" });
+  }
   await req.db.query(
-    "UPDATE Setting SET rewardedDelaySeconds = ?, rewardedScrollPercent = ?, rewardedRepeatEnabled = ?, rewardedRepeatSeconds = ? WHERE id = 'singleton'",
-    [rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds]
+    "UPDATE Setting SET rewardedDelaySeconds = ?, rewardedScrollPercent = ?, rewardedRepeatEnabled = ?, rewardedRepeatSeconds = ?, blacklistedIps = ? WHERE id = 'singleton'",
+    [rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds, blacklistedIps]
   );
   res.json({ ok: true });
 });
@@ -287,6 +298,63 @@ adminRouter.get("/stats", async (req, res) => {
      GROUP BY DATE_FORMAT(createdAt, '%Y-%m-%d') ORDER BY date ASC`,
     [yerevanDateDaysAgoSql(13)]
   );
+  // How many in-app (FB/Instagram) ad clicks actually escaped to the real
+  // browser vs. stayed in-app - see adLink.js for how escapeOutcome is set.
+  const [[{ escapeOpened }]] = await req.db.query("SELECT COUNT(*) AS escapeOpened FROM AdClick WHERE escapeOutcome = 'opened'");
+  const [[{ escapeDeclined }]] = await req.db.query("SELECT COUNT(*) AS escapeDeclined FROM AdClick WHERE escapeOutcome = 'declined'");
+  const [escapeOpenedByDay] = await req.db.query(
+    `SELECT DATE_FORMAT(createdAt, '%Y-%m-%d') AS date, COUNT(*) AS count FROM AdClick
+     WHERE createdAt >= ? AND escapeOutcome = 'opened'
+     GROUP BY DATE_FORMAT(createdAt, '%Y-%m-%d') ORDER BY date ASC`,
+    [yerevanDateDaysAgoSql(13)]
+  );
+  const [escapeDeclinedByDay] = await req.db.query(
+    `SELECT DATE_FORMAT(createdAt, '%Y-%m-%d') AS date, COUNT(*) AS count FROM AdClick
+     WHERE createdAt >= ? AND escapeOutcome = 'declined'
+     GROUP BY DATE_FORMAT(createdAt, '%Y-%m-%d') ORDER BY date ASC`,
+    [yerevanDateDaysAgoSql(13)]
+  );
+
+  // Same series as above, bucketed by hour over the last 24h instead of by
+  // day over the last 14 days - powers the Dashboard's daily/hourly toggle.
+  const since24h = yerevanDateTimeHoursAgoSql(23);
+  const [visitsByHour] = await req.db.query(
+    `SELECT DATE_FORMAT(createdAt, '%Y-%m-%d %H:00') AS date, COUNT(*) AS count FROM Visit
+     WHERE createdAt >= ?
+     GROUP BY DATE_FORMAT(createdAt, '%Y-%m-%d %H:00') ORDER BY date ASC`,
+    [since24h]
+  );
+  const [uniqueVisitsByHour] = await req.db.query(
+    `SELECT DATE_FORMAT(createdAt, '%Y-%m-%d %H:00') AS date, COUNT(DISTINCT visitorId) AS count FROM Visit
+     WHERE createdAt >= ?
+     GROUP BY DATE_FORMAT(createdAt, '%Y-%m-%d %H:00') ORDER BY date ASC`,
+    [since24h]
+  );
+  const [clicksByHour] = await req.db.query(
+    `SELECT DATE_FORMAT(createdAt, '%Y-%m-%d %H:00') AS date, COUNT(*) AS count FROM AdClick
+     WHERE createdAt >= ?
+     GROUP BY DATE_FORMAT(createdAt, '%Y-%m-%d %H:00') ORDER BY date ASC`,
+    [since24h]
+  );
+  const [uniqueClicksByHour] = await req.db.query(
+    `SELECT DATE_FORMAT(createdAt, '%Y-%m-%d %H:00') AS date, COUNT(DISTINCT visitorId) AS count FROM AdClick
+     WHERE createdAt >= ? AND visitorId IS NOT NULL
+     GROUP BY DATE_FORMAT(createdAt, '%Y-%m-%d %H:00') ORDER BY date ASC`,
+    [since24h]
+  );
+  const [escapeOpenedByHour] = await req.db.query(
+    `SELECT DATE_FORMAT(createdAt, '%Y-%m-%d %H:00') AS date, COUNT(*) AS count FROM AdClick
+     WHERE createdAt >= ? AND escapeOutcome = 'opened'
+     GROUP BY DATE_FORMAT(createdAt, '%Y-%m-%d %H:00') ORDER BY date ASC`,
+    [since24h]
+  );
+  const [escapeDeclinedByHour] = await req.db.query(
+    `SELECT DATE_FORMAT(createdAt, '%Y-%m-%d %H:00') AS date, COUNT(*) AS count FROM AdClick
+     WHERE createdAt >= ? AND escapeOutcome = 'declined'
+     GROUP BY DATE_FORMAT(createdAt, '%Y-%m-%d %H:00') ORDER BY date ASC`,
+    [since24h]
+  );
+
   res.json({
     totalVisits,
     uniqueVisitors,
@@ -300,6 +368,16 @@ adminRouter.get("/stats", async (req, res) => {
     uniqueClicks,
     clicksByDay,
     uniqueClicksByDay,
+    escapeOpened,
+    escapeDeclined,
+    escapeOpenedByDay,
+    escapeDeclinedByDay,
+    visitsByHour,
+    uniqueVisitsByHour,
+    clicksByHour,
+    uniqueClicksByHour,
+    escapeOpenedByHour,
+    escapeDeclinedByHour,
   });
 });
 

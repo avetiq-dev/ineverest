@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS `Ad` (
   `partnerUrl` VARCHAR(1024) NOT NULL,
   `placement` VARCHAR(32) NOT NULL DEFAULT 'in_content',
   `aspectRatio` VARCHAR(32) NOT NULL DEFAULT 'banner_wide',
+  `category` VARCHAR(32) NOT NULL DEFAULT 'casino',
   `active` BOOLEAN NOT NULL DEFAULT TRUE,
   `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX `idx_ad_placement` (`placement`, `aspectRatio`, `active`)
@@ -46,6 +47,7 @@ CREATE TABLE IF NOT EXISTS `AdClick` (
   `os` VARCHAR(64),
   `deviceType` VARCHAR(32),
   `inApp` BOOLEAN NOT NULL DEFAULT FALSE,
+  `escapeOutcome` VARCHAR(16),
   `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX `idx_adclick_ad` (`adId`),
   INDEX `idx_adclick_createdAt` (`createdAt`)
@@ -72,7 +74,8 @@ CREATE TABLE IF NOT EXISTS `Setting` (
   `rewardedDelaySeconds` INT NOT NULL DEFAULT 5,
   `rewardedScrollPercent` INT NOT NULL DEFAULT 50,
   `rewardedRepeatEnabled` BOOLEAN NOT NULL DEFAULT FALSE,
-  `rewardedRepeatSeconds` INT NOT NULL DEFAULT 30
+  `rewardedRepeatSeconds` INT NOT NULL DEFAULT 30,
+  `blacklistedIps` TEXT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 INSERT IGNORE INTO `Setting` (`id`, `rewardedDelaySeconds`, `rewardedScrollPercent`, `rewardedRepeatEnabled`, `rewardedRepeatSeconds`)

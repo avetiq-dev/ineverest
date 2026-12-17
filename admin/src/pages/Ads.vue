@@ -68,6 +68,11 @@ const PLACEMENTS = [
   },
 ];
 
+const CATEGORIES = [
+  { value: "casino", label: "Casino" },
+  { value: "other", label: "Other (non-casino)" },
+];
+
 function findOption(ad) {
   return PLACEMENTS.find((p) => p.dbPlacement === ad.placement && p.ratio === ad.aspectRatio);
 }
@@ -76,12 +81,14 @@ const ads = ref([]);
 const imageUrl = ref("");
 const partnerUrl = ref("");
 const placementValue = ref(PLACEMENTS[0].value);
+const categoryValue = ref(CATEGORIES[0].value);
 const error = ref("");
 const uploading = ref(false);
 
 const editingId = ref(null);
 const editImageUrl = ref("");
 const editPartnerUrl = ref("");
+const editCategory = ref(CATEGORIES[0].value);
 const editUploading = ref(false);
 const editError = ref("");
 const editSaving = ref(false);
@@ -106,6 +113,7 @@ async function handleCreate() {
       partnerUrl: partnerUrl.value,
       placement: selected.value.dbPlacement,
       aspectRatio: selected.value.ratio,
+      category: categoryValue.value,
       active: true,
     });
     imageUrl.value = "";
@@ -141,6 +149,7 @@ function startEdit(ad) {
   editingId.value = ad.id;
   editImageUrl.value = ad.imageUrl;
   editPartnerUrl.value = ad.partnerUrl;
+  editCategory.value = ad.category || CATEGORIES[0].value;
   editError.value = "";
 }
 
@@ -180,6 +189,7 @@ async function handleSaveEdit(ad) {
       ...ad,
       imageUrl: editImageUrl.value,
       partnerUrl: editPartnerUrl.value,
+      category: editCategory.value,
     });
     editingId.value = null;
     await load();
@@ -231,6 +241,13 @@ function groupFor(p) {
             placeholder="https://partner-site.com"
             required
           />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-medium text-slate-600">Category</label>
+          <select class="border border-slate-300 rounded-md px-2 py-1.5 text-sm" v-model="categoryValue">
+            <option v-for="c in CATEGORIES" :key="c.value" :value="c.value">{{ c.label }}</option>
+          </select>
+          <p class="text-[11px] text-slate-400">Non-casino ads are shown instead of casino ads to blacklisted IPs (see Settings)</p>
         </div>
       </div>
 
@@ -299,6 +316,12 @@ function groupFor(p) {
                 placeholder="https://partner-site.com"
               />
             </div>
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-medium text-slate-600">Category</label>
+              <select class="border border-slate-300 rounded-md px-2 py-1.5 text-sm" v-model="editCategory">
+                <option v-for="c in CATEGORIES" :key="c.value" :value="c.value">{{ c.label }}</option>
+              </select>
+            </div>
             <p v-if="editError" class="text-sm text-red-600">{{ editError }}</p>
             <div class="flex items-center gap-3">
               <button
@@ -320,12 +343,20 @@ function groupFor(p) {
               <span class="text-xs font-semibold uppercase tracking-wide text-slate-400">
                 {{ findOption(ad)?.ratioLabel || ad.aspectRatio }}
               </span>
-              <span
-                class="text-xs font-semibold px-2 py-0.5 rounded-full"
-                :class="ad.active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'"
-              >
-                {{ ad.active ? "Active" : "Inactive" }}
-              </span>
+              <div class="flex items-center gap-1.5">
+                <span
+                  v-if="ad.category && ad.category !== 'casino'"
+                  class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700"
+                >
+                  {{ CATEGORIES.find((c) => c.value === ad.category)?.label || ad.category }}
+                </span>
+                <span
+                  class="text-xs font-semibold px-2 py-0.5 rounded-full"
+                  :class="ad.active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'"
+                >
+                  {{ ad.active ? "Active" : "Inactive" }}
+                </span>
+              </div>
             </div>
             <div class="flex items-center gap-3">
               <button @click="startEdit(ad)" class="text-sm text-indigo-600 hover:underline">Edit</button>

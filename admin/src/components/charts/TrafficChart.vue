@@ -18,25 +18,43 @@ const props = defineProps({
   uniqueVisitsByDay: { type: Array, default: () => [] },
   clicksByDay: { type: Array, default: () => [] },
   uniqueClicksByDay: { type: Array, default: () => [] },
+  escapeOpenedByDay: { type: Array, default: () => [] },
+  escapeDeclinedByDay: { type: Array, default: () => [] },
+  // "day" dates look like "2026-12-17", "hour" dates look like "2026-12-17 14:00".
+  granularity: { type: String, default: "day" },
 });
 
 const showVisits = ref(true);
 const showUniqueVisits = ref(false);
 const showClicks = ref(true);
 const showUniqueClicks = ref(false);
+const showEscapeOpened = ref(false);
+const showEscapeDeclined = ref(false);
 
 const VISITS_COLOR = "#4f46e5";
 const UNIQUE_VISITS_COLOR = "#06b6d4";
 const CLICKS_COLOR = "#f59e0b";
 const UNIQUE_CLICKS_COLOR = "#dc2626";
+const ESCAPE_OPENED_COLOR = "#10b981";
+const ESCAPE_DECLINED_COLOR = "#d97706";
+
+function parseDate(dateStr) {
+  return props.granularity === "hour" ? new Date(dateStr.replace(" ", "T") + ":00") : new Date(`${dateStr}T00:00:00`);
+}
 
 function formatDateLabel(dateStr) {
-  const d = new Date(`${dateStr}T00:00:00`);
+  const d = parseDate(dateStr);
+  if (props.granularity === "hour") {
+    return d.toLocaleTimeString(undefined, { hour: "numeric" });
+  }
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
 function formatDateFull(dateStr) {
-  const d = new Date(`${dateStr}T00:00:00`);
+  const d = parseDate(dateStr);
+  if (props.granularity === "hour") {
+    return d.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  }
   return d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 }
 
@@ -54,6 +72,8 @@ const dates = computed(() => {
     ...props.uniqueVisitsByDay.map((d) => d.date),
     ...props.clicksByDay.map((d) => d.date),
     ...props.uniqueClicksByDay.map((d) => d.date),
+    ...props.escapeOpenedByDay.map((d) => d.date),
+    ...props.escapeDeclinedByDay.map((d) => d.date),
   ]);
   return [...set].sort();
 });
@@ -143,6 +163,46 @@ const chartData = computed(() => {
       yAxisID: "y1",
     });
   }
+  if (showEscapeOpened.value) {
+    datasets.push({
+      label: "Opened browser (FB/IG)",
+      data: seriesFor(props.escapeOpenedByDay),
+      borderColor: ESCAPE_OPENED_COLOR,
+      backgroundColor: withAlpha(ESCAPE_OPENED_COLOR, 0.08),
+      borderWidth: 2,
+      borderDash: [2, 2],
+      pointRadius: 0,
+      pointHoverRadius: 5,
+      pointHitRadius: 20,
+      pointBackgroundColor: ESCAPE_OPENED_COLOR,
+      pointHoverBackgroundColor: ESCAPE_OPENED_COLOR,
+      pointHoverBorderColor: "#fff",
+      pointHoverBorderWidth: 2,
+      tension: 0.3,
+      fill: false,
+      yAxisID: "y1",
+    });
+  }
+  if (showEscapeDeclined.value) {
+    datasets.push({
+      label: "Stayed in app (FB/IG)",
+      data: seriesFor(props.escapeDeclinedByDay),
+      borderColor: ESCAPE_DECLINED_COLOR,
+      backgroundColor: withAlpha(ESCAPE_DECLINED_COLOR, 0.08),
+      borderWidth: 2,
+      borderDash: [2, 2],
+      pointRadius: 0,
+      pointHoverRadius: 5,
+      pointHitRadius: 20,
+      pointBackgroundColor: ESCAPE_DECLINED_COLOR,
+      pointHoverBackgroundColor: ESCAPE_DECLINED_COLOR,
+      pointHoverBorderColor: "#fff",
+      pointHoverBorderWidth: 2,
+      tension: 0.3,
+      fill: false,
+      yAxisID: "y1",
+    });
+  }
   return { labels: dates.value, datasets };
 });
 
@@ -183,7 +243,7 @@ const options = computed(() => ({
       grid: { display: false },
     },
     y1: {
-      display: showClicks.value || showUniqueClicks.value,
+      display: showClicks.value || showUniqueClicks.value || showEscapeOpened.value || showEscapeDeclined.value,
       beginAtZero: true,
       position: "right",
       ticks: { precision: 0, font: { size: 11 }, color: CLICKS_COLOR },
@@ -216,10 +276,20 @@ const options = computed(() => ({
         <span class="inline-block h-2.5 w-2.5 rounded-full" style="background:#dc2626"></span>
         Unique clicks
       </label>
+      <label class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer select-none">
+        <input type="checkbox" v-model="showEscapeOpened" class="accent-[#10b981]" />
+        <span class="inline-block h-2.5 w-2.5 rounded-full" style="background:#10b981"></span>
+        Opened browser (FB/IG)
+      </label>
+      <label class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer select-none">
+        <input type="checkbox" v-model="showEscapeDeclined" class="accent-[#d97706]" />
+        <span class="inline-block h-2.5 w-2.5 rounded-full" style="background:#d97706"></span>
+        Stayed in app (FB/IG)
+      </label>
     </div>
     <div style="height: 280px">
       <p
-        v-if="!showVisits && !showUniqueVisits && !showClicks && !showUniqueClicks"
+        v-if="!showVisits && !showUniqueVisits && !showClicks && !showUniqueClicks && !showEscapeOpened && !showEscapeDeclined"
         class="h-full flex items-center justify-center text-sm text-slate-400"
       >
         Select at least one series above

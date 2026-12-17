@@ -6,6 +6,8 @@ const rewardedDelaySeconds = ref(5);
 const rewardedScrollPercent = ref(50);
 const rewardedRepeatEnabled = ref(false);
 const rewardedRepeatSeconds = ref(30);
+const blacklistedIpList = ref([]);
+const ipInput = ref("");
 const loading = ref(true);
 const saving = ref(false);
 const error = ref("");
@@ -20,8 +22,33 @@ onMounted(async () => {
   rewardedScrollPercent.value = data.rewardedScrollPercent;
   rewardedRepeatEnabled.value = !!data.rewardedRepeatEnabled;
   rewardedRepeatSeconds.value = data.rewardedRepeatSeconds;
+  blacklistedIpList.value = (data.blacklistedIps || "")
+    .split(/[\n,]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
   loading.value = false;
 });
+
+function addIp() {
+  const val = ipInput.value.trim().replace(/,$/, "");
+  ipInput.value = "";
+  if (val && !blacklistedIpList.value.includes(val)) {
+    blacklistedIpList.value.push(val);
+  }
+}
+
+function removeIp(i) {
+  blacklistedIpList.value.splice(i, 1);
+}
+
+function handleIpKeydown(e) {
+  if (e.key === "Enter" || e.key === ",") {
+    e.preventDefault();
+    addIp();
+  } else if (e.key === "Backspace" && !ipInput.value && blacklistedIpList.value.length) {
+    blacklistedIpList.value.pop();
+  }
+}
 
 async function handleSave() {
   error.value = "";
@@ -33,6 +60,7 @@ async function handleSave() {
       rewardedScrollPercent: Number(rewardedScrollPercent.value),
       rewardedRepeatEnabled: !!rewardedRepeatEnabled.value,
       rewardedRepeatSeconds: Number(rewardedRepeatSeconds.value),
+      blacklistedIps: blacklistedIpList.value.join("\n"),
     });
     saved.value = true;
   } catch (e) {
@@ -114,6 +142,42 @@ async function handleClearReports() {
             Once the rewarded overlay is dismissed, it will reappear (with a random active ad) after this many seconds.
           </p>
         </div>
+      </div>
+
+      <div class="flex flex-col gap-1 border-t border-slate-100 pt-4">
+        <label class="text-xs font-medium text-slate-600">Blacklisted IPs</label>
+        <div class="flex items-start gap-2 border border-slate-300 rounded-md px-2.5 py-2 flex-wrap focus-within:ring-2 focus-within:ring-indigo-100 focus-within:border-indigo-400">
+          <svg class="h-4 w-4 text-slate-400 mt-1.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+          </svg>
+          <span
+            v-for="(ip, i) in blacklistedIpList"
+            :key="ip + i"
+            class="inline-flex items-center gap-1 bg-slate-100 text-slate-700 text-xs font-mono pl-2.5 pr-1.5 py-1 rounded-full"
+          >
+            {{ ip }}
+            <button
+              type="button"
+              @click="removeIp(i)"
+              class="text-slate-400 hover:text-slate-600 leading-none px-0.5"
+            >
+              ×
+            </button>
+          </span>
+          <input
+            type="text"
+            v-model="ipInput"
+            @keydown="handleIpKeydown"
+            @blur="addIp"
+            placeholder="Add IP…"
+            class="flex-1 min-w-[100px] text-sm outline-none py-1"
+          />
+        </div>
+        <p class="text-[11px] text-slate-400">
+          Visitors from these IPs never see casino ads — a non-casino ad is shown instead (or none, if no non-casino ad is active).
+          Press Enter or comma after typing an IP to add it.
+        </p>
       </div>
 
       <button

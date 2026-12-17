@@ -31,3 +31,7 @@ export function yerevanDateDaysAgoSql(days) {
   const p = partsOf(d);
   return `${p.year}-${p.month}-${p.day}`;
 }
+
+export function yerevanDateTimeHoursAgoSql(hours) {
+  return formatYerevanSql(new Date(Date.now() - hours * 60 * 60 * 1000));
+}

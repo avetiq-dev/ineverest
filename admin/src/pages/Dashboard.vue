@@ -1,34 +1,10 @@
 <script setup>
 import { computed, onMounted, ref } from "vue";
 import { api } from "../lib/api.js";
-import { adminHref } from "../lib/url.js";
 import { formatYerevanDateTime } from "../lib/time.js";
 import TrafficChart from "../components/charts/TrafficChart.vue";
 import CountryBarChart from "../components/charts/CountryBarChart.vue";
 import BrowserPieChart from "../components/charts/BrowserPieChart.vue";
-
-const PLACEMENT_LABELS = {
-  in_content: "In content",
-  top_anchor: "Top anchor",
-  bottom_anchor: "Bottom anchor",
-  left_sidebar: "Left sidebar",
-  right_sidebar: "Right sidebar",
-  full_page: "Full page",
-  rewarded: "Rewarded",
-};
-
-function placementLabel(p) {
-  return PLACEMENT_LABELS[p] ?? p;
-}
-
-function hostOf(url) {
-  if (!url) return "—";
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
-}
 
 const stats = ref({
   totalVisits: 0,
@@ -43,19 +19,33 @@ const stats = ref({
   uniqueClicks: 0,
   clicksByDay: [],
   uniqueClicksByDay: [],
+  escapeOpened: 0,
+  escapeDeclined: 0,
+  escapeOpenedByDay: [],
+  escapeDeclinedByDay: [],
+  visitsByHour: [],
+  uniqueVisitsByHour: [],
+  clicksByHour: [],
+  uniqueClicksByHour: [],
+  escapeOpenedByHour: [],
+  escapeDeclinedByHour: [],
 });
 
-const recentClicks = ref([]);
+const trafficPeriod = ref("day");
 
 const ctr = computed(() => {
   if (!stats.value.uniqueVisitors) return "0%";
   return `${((stats.value.uniqueClicks / stats.value.uniqueVisitors) * 100).toFixed(1)}%`;
 });
 
+const escapeTotal = computed(() => stats.value.escapeOpened + stats.value.escapeDeclined);
+const escapeOpenRate = computed(() => {
+  if (!escapeTotal.value) return "—";
+  return `${((stats.value.escapeOpened / escapeTotal.value) * 100).toFixed(1)}%`;
+});
+
 onMounted(async () => {
   stats.value = await api.getStats();
-  const clicksPage = await api.getClicks(1);
-  recentClicks.value = clicksPage.rows.slice(0, 8);
 });
 </script>
 
@@ -95,13 +85,66 @@ onMounted(async () => {
       </div>
     </div>
 
+    <div v-if="escapeTotal > 0">
+      <p class="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-2">Facebook/Instagram in-app clicks</p>
+      <div class="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5">
+          <p class="text-[11px] sm:text-xs uppercase font-semibold text-slate-400">Opened real browser</p>
+          <p class="text-2xl sm:text-3xl font-bold text-emerald-700 mt-1">{{ stats.escapeOpened }}</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5">
+          <p class="text-[11px] sm:text-xs uppercase font-semibold text-slate-400">Stayed in app</p>
+          <p class="text-2xl sm:text-3xl font-bold text-amber-700 mt-1">{{ stats.escapeDeclined }}</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 col-span-2 md:col-span-1">
+          <p class="text-[11px] sm:text-xs uppercase font-semibold text-slate-400">Escape success rate</p>
+          <p class="text-2xl sm:text-3xl font-bold text-slate-900 mt-1">{{ escapeOpenRate }}</p>
+        </div>
+      </div>
+    </div>
+
     <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5">
-      <h2 class="font-semibold text-slate-800 mb-2">Traffic (last 14 days)</h2>
+      <div class="flex items-center justify-between gap-3 mb-2">
+        <h2 class="font-semibold text-slate-800">
+          Traffic ({{ trafficPeriod === "hour" ? "last 24 hours" : "last 14 days" }})
+        </h2>
+        <div class="flex rounded-md border border-slate-300 overflow-hidden text-xs font-semibold shrink-0">
+          <button
+            type="button"
+            @click="trafficPeriod = 'day'"
+            class="px-3 py-1"
+            :class="trafficPeriod === 'day' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600'"
+          >
+            Daily
+          </button>
+          <button
+            type="button"
+            @click="trafficPeriod = 'hour'"
+            class="px-3 py-1"
+            :class="trafficPeriod === 'hour' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600'"
+          >
+            Hourly
+          </button>
+        </div>
+      </div>
       <TrafficChart
+        v-if="trafficPeriod === 'day'"
         :visits-by-day="stats.visitsByDay"
         :unique-visits-by-day="stats.uniqueVisitsByDay"
         :clicks-by-day="stats.clicksByDay"
         :unique-clicks-by-day="stats.uniqueClicksByDay"
+        :escape-opened-by-day="stats.escapeOpenedByDay"
+        :escape-declined-by-day="stats.escapeDeclinedByDay"
+      />
+      <TrafficChart
+        v-else
+        granularity="hour"
+        :visits-by-day="stats.visitsByHour"
+        :unique-visits-by-day="stats.uniqueVisitsByHour"
+        :clicks-by-day="stats.clicksByHour"
+        :unique-clicks-by-day="stats.uniqueClicksByHour"
+        :escape-opened-by-day="stats.escapeOpenedByHour"
+        :escape-declined-by-day="stats.escapeDeclinedByHour"
       />
     </div>
 
@@ -114,65 +157,6 @@ onMounted(async () => {
         <h2 class="font-semibold text-slate-800 mb-2">Visits by browser</h2>
         <BrowserPieChart :data="stats.byBrowser" />
       </div>
-    </div>
-
-    <div class="bg-white rounded-xl border border-slate-200">
-      <div class="flex items-center justify-between gap-3 p-4 sm:p-5 pb-3">
-        <h2 class="font-semibold text-slate-800">Recent ad clicks</h2>
-        <a :href="adminHref('/clicks')" class="text-sm text-indigo-600 hover:underline shrink-0">View all →</a>
-      </div>
-      <p v-if="recentClicks.length === 0" class="text-sm text-slate-400 px-4 sm:px-5 pb-5">No ad clicks yet</p>
-      <template v-else>
-        <ul class="md:hidden divide-y divide-slate-100">
-          <li v-for="c in recentClicks" :key="c.id" class="flex items-start gap-3 px-4 py-3 text-sm">
-            <div class="h-10 w-16 shrink-0 rounded-md overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center">
-              <img v-if="c.imageUrl" :src="c.imageUrl" alt="" class="max-h-full max-w-full object-contain" />
-              <span v-else class="text-[10px] text-slate-400">deleted</span>
-            </div>
-            <div class="min-w-0 flex-1">
-              <p class="text-slate-800 truncate">{{ hostOf(c.partnerUrl) }}</p>
-              <p class="text-xs text-slate-500 truncate">{{ placementLabel(c.placement) }} · {{ c.path }}</p>
-              <p class="text-[11px] text-slate-400">
-                {{ formatYerevanDateTime(c.createdAt) }} · <span class="font-mono">{{ c.ip ?? "—" }}</span>
-              </p>
-            </div>
-          </li>
-        </ul>
-        <div class="hidden md:block overflow-x-auto px-5 pb-5">
-          <table class="w-full text-sm">
-            <thead>
-              <tr class="text-left text-slate-400 border-b border-slate-200">
-                <th class="py-2 pr-4">Time (GMT+4)</th>
-                <th class="py-2 pr-4">Ad</th>
-                <th class="py-2 pr-4">Placement</th>
-                <th class="py-2 pr-4">Locale</th>
-                <th class="py-2 pr-4">From page</th>
-                <th class="py-2 pr-4">IP</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="c in recentClicks" :key="c.id" class="border-b border-slate-100">
-                <td class="py-2 pr-4 whitespace-nowrap">{{ formatYerevanDateTime(c.createdAt) }}</td>
-                <td class="py-2 pr-4">
-                  <div class="flex items-center gap-3">
-                    <div class="h-10 w-16 shrink-0 rounded-md overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center">
-                      <img v-if="c.imageUrl" :src="c.imageUrl" alt="" class="max-h-full max-w-full object-contain" />
-                      <span v-else class="text-[10px] text-slate-400">deleted</span>
-                    </div>
-                    <span class="max-w-[240px] truncate text-slate-700" :title="c.partnerUrl ?? ''">
-                      {{ hostOf(c.partnerUrl) }}
-                    </span>
-                  </div>
-                </td>
-                <td class="py-2 pr-4 whitespace-nowrap">{{ placementLabel(c.placement) }}</td>
-                <td class="py-2 pr-4">{{ c.locale }}</td>
-                <td class="py-2 pr-4 max-w-[200px] truncate">{{ c.path }}</td>
-                <td class="py-2 pr-4 font-mono text-xs">{{ c.ip ?? "—" }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </template>
     </div>
 
     <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 overflow-x-auto">

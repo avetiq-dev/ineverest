@@ -26,6 +26,19 @@ function hostOf(url) {
   }
 }
 
+// escapeOutcome is only set for clicks intercepted inside the Facebook/
+// Instagram in-app browser (see adLink.js) - null means the click wasn't
+// in-app (no "open in browser?" prompt to escape).
+const ESCAPE_OUTCOME_LABELS = { opened: "Opened browser", declined: "Stayed in app" };
+function escapeOutcomeLabel(outcome) {
+  return ESCAPE_OUTCOME_LABELS[outcome] ?? "—";
+}
+function escapeOutcomeClass(outcome) {
+  if (outcome === "opened") return "bg-emerald-100 text-emerald-700";
+  if (outcome === "declined") return "bg-amber-100 text-amber-700";
+  return "bg-slate-100 text-slate-400";
+}
+
 const rows = ref([]);
 const total = ref(0);
 const page = ref(1);
@@ -77,6 +90,13 @@ function goToPage(p) {
               <p class="text-[11px] text-slate-400">
                 {{ formatYerevanDateTime(c.createdAt) }} · <span class="font-mono">{{ c.ip ?? "—" }}</span>
               </p>
+              <span
+                v-if="c.escapeOutcome"
+                class="inline-block mt-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
+                :class="escapeOutcomeClass(c.escapeOutcome)"
+              >
+                {{ escapeOutcomeLabel(c.escapeOutcome) }}
+              </span>
             </div>
           </li>
         </ul>
@@ -90,6 +110,7 @@ function goToPage(p) {
                 <th class="py-2 pr-4">Locale</th>
                 <th class="py-2 pr-4">From page</th>
                 <th class="py-2 pr-4">IP</th>
+                <th class="py-2 pr-4">FB/IG in-app</th>
               </tr>
             </thead>
             <tbody>
@@ -110,6 +131,11 @@ function goToPage(p) {
                 <td class="py-2 pr-4">{{ c.locale }}</td>
                 <td class="py-2 pr-4 max-w-[200px] truncate">{{ c.path }}</td>
                 <td class="py-2 pr-4 font-mono text-xs">{{ c.ip ?? "—" }}</td>
+                <td class="py-2 pr-4 whitespace-nowrap">
+                  <span class="text-xs font-semibold px-2 py-0.5 rounded-full" :class="escapeOutcomeClass(c.escapeOutcome)">
+                    {{ escapeOutcomeLabel(c.escapeOutcome) }}
+                  </span>
+                </td>
               </tr>
             </tbody>
           </table>

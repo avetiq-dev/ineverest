@@ -16,3 +16,16 @@ export function parseRequestMeta(ip, userAgent) {
   const country = geo?.country || "Unknown";
   return { browser, os, deviceType, country };
 }
+
+// Setting.blacklistedIps is one IP per line (entered via the admin UI).
+export function parseBlacklistedIps(raw) {
+  return (raw || "")
+    .split(/[\n,]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+export async function isBlacklistedIp(db, ip) {
+  const [rows] = await db.query("SELECT blacklistedIps FROM Setting WHERE id = 'singleton' LIMIT 1");
+  return parseBlacklistedIps(rows[0]?.blacklistedIps).includes(ip);
+}
