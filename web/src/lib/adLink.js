@@ -13,6 +13,9 @@ const IN_APP_RE = /FBAN|FBAV|FB_IAB|FBIOS|FB4A|FBSV|Messenger|Instagram/i;
 function detectInApp() {
   const ua = navigator.userAgent || "";
   if (!IN_APP_RE.test(ua)) return null;
+  // Instagram's webview silently drops intent:// / x-safari- navigations, unlike
+  // Facebook's, so it needs the window.open fallback instead of the OS-level scheme.
+  if (/Instagram/i.test(ua)) return "in_app_instagram";
   if (/Android/i.test(ua)) return "in_app_android";
   if (/iPhone|iPad|iPod/i.test(ua)) return "in_app_ios";
   return "in_app_other";
@@ -36,7 +39,7 @@ export function openAdLink(href) {
       `package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(target)};end`;
   } else if (kind === "in_app_ios") {
     window.location.href = `x-safari-${target}`;
-  } else if (kind === "in_app_other") {
+  } else if (kind === "in_app_instagram" || kind === "in_app_other") {
     window.open(target, "_blank");
   } else {
     window.location.href = target;
