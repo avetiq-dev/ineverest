@@ -1,8 +1,8 @@
 // Fallback values used until loadSiteConfig() resolves (or if /api/site-config
 // is unreachable). The real values are tenant-specific, served by the API
 // based on the request's Host header — see server/src/tenants.js.
-export const locales = ["hy", "ru", "en"];
-export let defaultLocale = "hy";
+export const locales = ["ru", "en"];
+export let defaultLocale = "ru";
 export let siteUrl = "https://ineverest.net";
 
 const SAVED_LOCALE_KEY = "locale";
