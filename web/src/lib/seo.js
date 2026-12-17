@@ -1,8 +1,8 @@
 import { unref, watchEffect } from "vue";
 import { useRoute } from "vue-router";
-import { locales } from "../i18n";
+import { locales, siteUrl as SITE_URL } from "../i18n";
 
-export const SITE_URL = "https://ineverest.net";
+export { SITE_URL };
 export const SITE_NAME = "InEverest";
 
 export function truncate(str, maxLen = 200) {

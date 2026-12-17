@@ -2,8 +2,10 @@
 import { computed, onMounted, ref } from "vue";
 import { api } from "../lib/api.js";
 import { adminHref } from "../lib/url.js";
+import { authState } from "../lib/auth.js";
 import { parseJson } from "../lib/content.js";
 
+const locale = authState.locales[0];
 const articles = ref([]);
 const categories = ref([]);
 
@@ -51,9 +53,9 @@ async function handleDelete(id) {
         class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 p-4"
       >
         <div class="min-w-0">
-          <p class="font-semibold text-slate-800 break-words">{{ content(a).hy?.title }}</p>
+          <p class="font-semibold text-slate-800 break-words">{{ content(a)[locale]?.title }}</p>
           <p class="text-xs text-slate-500 break-all">
-            /{{ a.slug }} · {{ categoryById[a.categoryId]?.hy?.name }} ·
+            /{{ a.slug }} · {{ categoryById[a.categoryId]?.[locale]?.name }} ·
             <span v-if="a.published" class="text-green-600">Published</span>
             <span v-else class="text-slate-400">Draft</span>
           </p>

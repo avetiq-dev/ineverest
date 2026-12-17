@@ -38,6 +38,7 @@ export const api = {
   login: (username, password) => request("/login", { method: "POST", body: { username, password } }),
   logout: () => request("/logout", { method: "POST" }),
   me: () => request("/me"),
+  switchTenant: (tenant) => request("/tenant", { method: "PUT", body: { tenant } }),
 
   getCategories: () => request("/categories"),
   createCategory: (payload) => request("/categories", { method: "POST", body: payload }),

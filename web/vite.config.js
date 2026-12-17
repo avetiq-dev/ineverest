@@ -6,9 +6,9 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      "/uploads": "http://localhost:4000",
-      "/api": "http://localhost:4000",
-      "/sitemap.xml": "http://localhost:4000",
+      "/uploads": { target: "http://localhost:4000", changeOrigin: false },
+      "/api": { target: "http://localhost:4000", changeOrigin: false },
+      "/sitemap.xml": { target: "http://localhost:4000", changeOrigin: false },
     },
   },
 });

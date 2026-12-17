@@ -3,19 +3,21 @@ import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { api } from "../lib/api.js";
 import { adminHref } from "../lib/url.js";
-import { emptyArticleContent, emptyArticleImages, locales, localeLabels, parseJson } from "../lib/content.js";
+import { authState } from "../lib/auth.js";
+import { emptyArticleContent, emptyArticleImages, localeLabels, parseJson } from "../lib/content.js";
 import ArticleImage from "../components/ArticleImage.vue";
 
 const route = useRoute();
 const articleId = computed(() => (route.name === "article-edit" ? route.params.id : null));
 
+const locales = authState.locales;
 const categories = ref([]);
 const slug = ref("");
 const categoryId = ref("");
 const published = ref(true);
 const showImages = ref(false);
-const content = ref(emptyArticleContent());
-const activeLocale = ref("hy");
+const content = ref(emptyArticleContent(locales));
+const activeLocale = ref(locales[0]);
 const error = ref("");
 const saving = ref(false);
 const loading = ref(!!articleId.value);
@@ -48,7 +50,7 @@ onMounted(async () => {
     categoryId.value = article.categoryId;
     published.value = !!article.published;
     showImages.value = !!article.showImages;
-    content.value = parseJson(article.content, emptyArticleContent());
+    content.value = parseJson(article.content, emptyArticleContent(locales));
     loading.value = false;
   } else if (!categoryId.value && categories.value.length > 0) {
     categoryId.value = categories.value[0].id;
@@ -56,7 +58,7 @@ onMounted(async () => {
 });
 
 function categoryName(c) {
-  return parseJson(c.translations, {}).hy?.name || c.slug;
+  return parseJson(c.translations, {})[locales[0]]?.name || c.slug;
 }
 
 function updateField(field, value) {

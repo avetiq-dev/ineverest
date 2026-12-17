@@ -1,13 +1,13 @@
 <script setup>
-import { onMounted, ref } from "vue";
+import { onMounted, reactive, ref } from "vue";
 import { api } from "../lib/api.js";
-import { parseJson } from "../lib/content.js";
+import { authState } from "../lib/auth.js";
+import { localeLabels, parseJson } from "../lib/content.js";
 
+const locales = authState.locales;
 const categories = ref([]);
 const slug = ref("");
-const nameHy = ref("");
-const nameRu = ref("");
-const nameEn = ref("");
+const names = reactive(Object.fromEntries(locales.map((l) => [l, ""])));
 const error = ref("");
 
 async function load() {
@@ -21,12 +21,10 @@ async function handleCreate() {
   try {
     await api.createCategory({
       slug: slug.value,
-      translations: { hy: { name: nameHy.value }, ru: { name: nameRu.value }, en: { name: nameEn.value } },
+      translations: Object.fromEntries(locales.map((l) => [l, { name: names[l] }])),
     });
     slug.value = "";
-    nameHy.value = "";
-    nameRu.value = "";
-    nameEn.value = "";
+    for (const l of locales) names[l] = "";
     await load();
   } catch (e) {
     error.value = e.message || "Failed to create category";
@@ -60,17 +58,9 @@ function translations(c) {
         <label class="text-xs font-medium text-slate-600">Slug</label>
         <input class="border border-slate-300 rounded-md px-2 py-1.5 text-sm" v-model="slug" required />
       </div>
-      <div class="flex flex-col gap-1">
-        <label class="text-xs font-medium text-slate-600">Name (HY)</label>
-        <input class="border border-slate-300 rounded-md px-2 py-1.5 text-sm" v-model="nameHy" required />
-      </div>
-      <div class="flex flex-col gap-1">
-        <label class="text-xs font-medium text-slate-600">Name (RU)</label>
-        <input class="border border-slate-300 rounded-md px-2 py-1.5 text-sm" v-model="nameRu" required />
-      </div>
-      <div class="flex flex-col gap-1">
-        <label class="text-xs font-medium text-slate-600">Name (EN)</label>
-        <input class="border border-slate-300 rounded-md px-2 py-1.5 text-sm" v-model="nameEn" required />
+      <div v-for="l in locales" :key="l" class="flex flex-col gap-1">
+        <label class="text-xs font-medium text-slate-600">Name ({{ localeLabels[l] ?? l }})</label>
+        <input class="border border-slate-300 rounded-md px-2 py-1.5 text-sm" v-model="names[l]" required />
       </div>
       <button type="submit" class="bg-indigo-600 text-white rounded-md py-2 text-sm font-semibold hover:bg-indigo-700">
         Add category
@@ -81,9 +71,9 @@ function translations(c) {
     <div class="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100">
       <div v-for="c in categories" :key="c.id" class="flex items-center justify-between gap-3 p-4">
         <div class="min-w-0">
-          <p class="font-semibold text-slate-800">{{ translations(c).hy?.name }}</p>
+          <p class="font-semibold text-slate-800">{{ translations(c)[locales[0]]?.name }}</p>
           <p class="text-xs text-slate-500 break-all">
-            /{{ c.slug }} · {{ translations(c).ru?.name }} · {{ translations(c).en?.name }}
+            /{{ c.slug }} · {{ locales.slice(1).map((l) => translations(c)[l]?.name).join(" · ") }}
           </p>
         </div>
         <button @click="handleDelete(c.id)" class="shrink-0 text-sm text-red-600 hover:underline">Delete</button>

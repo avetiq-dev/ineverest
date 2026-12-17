@@ -1,10 +1,7 @@
 import { Router } from "express";
-import { pool } from "../db/pool.js";
-import { locales, defaultLocale, isLocale } from "../lib/i18n.js";
 
 export const prerenderRouter = Router();
 
-const SITE_URL = "https://ineverest.net";
 const SITE_NAME = "InEverest";
 
 // Mirrors the seo_* strings in web/src/i18n/index.js. Kept separate because
@@ -36,6 +33,16 @@ const SEO_STRINGS = {
     privacyDescription: "InEverest's Privacy Policy: what data we collect, how we use cookies, and your rights as a user.",
     categoryDescription: (name) => `Browse articles in the "${name}" category on InEverest.`,
   },
+  // TODO: machine-translated placeholder copied from ru, pending a real kk translation.
+  kk: {
+    homeTitle: "InEverest — статьи о финансах, технологиях, здоровье и не только",
+    homeDescription:
+      "Читайте полезные и интересные статьи о финансах, технологиях, здоровье, путешествиях и других темах на InEverest.",
+    privacyTitle: "Политика конфиденциальности",
+    privacyDescription:
+      "Политика конфиденциальности InEverest: какие данные мы собираем, как используем cookie-файлы и какие права есть у пользователей.",
+    categoryDescription: (name) => `Статьи в категории «${name}» на InEverest.`,
+  },
 };
 
 function truncate(str, maxLen = 200) {
@@ -53,10 +60,10 @@ function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
-function renderHead({ locale, title, description, path, image, type = "website", jsonLd }) {
-  const canonical = `${SITE_URL}/${locale}${path}`;
+function renderHead({ siteUrl, locales, locale, title, description, path, image, type = "website", jsonLd }) {
+  const canonical = `${siteUrl}/${locale}${path}`;
   const alternates = locales
-    .map((l) => `    <link rel="alternate" hreflang="${l}" href="${SITE_URL}/${l}${path}" />`)
+    .map((l) => `    <link rel="alternate" hreflang="${l}" href="${siteUrl}/${l}${path}" />`)
     .join("\n");
 
   return `<!doctype html>
@@ -82,57 +89,56 @@ ${image ? `    <meta name="twitter:image" content="${escapeHtml(image)}" />\n` :
 }
 
 prerenderRouter.get("/prerender/*", async (req, res) => {
+  const { locales, defaultLocale, siteUrl } = req.tenant;
   const segments = (req.params[0] || "").split("/").filter(Boolean);
-  const locale = isLocale(segments[0]) ? segments[0] : defaultLocale;
+  const locale = locales.includes(segments[0]) ? segments[0] : defaultLocale;
   const rest = segments.slice(1);
-  const strings = SEO_STRINGS[locale];
+  const strings = SEO_STRINGS[locale] ?? SEO_STRINGS[defaultLocale];
+  const head = (opts) => renderHead({ siteUrl, locales, locale, ...opts });
 
   try {
     if (rest[0] === "privacy") {
-      res.send(renderHead({ locale, title: strings.privacyTitle, description: strings.privacyDescription, path: "/privacy" }));
+      res.send(head({ title: strings.privacyTitle, description: strings.privacyDescription, path: "/privacy" }));
       return;
     }
 
     if (rest[0] === "category" && rest[1]) {
       const slug = rest[1];
-      const [rows] = await pool.query("SELECT translations FROM Category WHERE slug = ? LIMIT 1", [slug]);
+      const [rows] = await req.db.query("SELECT translations FROM Category WHERE slug = ? LIMIT 1", [slug]);
       const translations = rows[0]?.translations;
       const name = translations?.[locale]?.name ?? translations?.[defaultLocale]?.name ?? slug;
-      res.send(
-        renderHead({ locale, title: name, description: strings.categoryDescription(name), path: `/category/${slug}` })
-      );
+      res.send(head({ title: name, description: strings.categoryDescription(name), path: `/category/${slug}` }));
       return;
     }
 
     if (rest[0] === "article" && rest[1]) {
       const slug = rest[1];
-      const [rows] = await pool.query(
+      const [rows] = await req.db.query(
         "SELECT content, showImages, createdAt FROM Article WHERE slug = ? AND published = 1 LIMIT 1",
         [slug]
       );
       const row = rows[0];
       if (!row) {
-        res.status(404).send(renderHead({ locale, title: strings.homeTitle, description: strings.homeDescription, path: "" }));
+        res.status(404).send(head({ title: strings.homeTitle, description: strings.homeDescription, path: "" }));
         return;
       }
       const loc = row.content[locale] ?? row.content[defaultLocale];
       const image = row.showImages ? row.content.images?.cover : null;
       res.send(
-        renderHead({
-          locale,
+        head({
           title: loc.title,
           description: truncate(loc.intro),
           path: `/article/${slug}`,
-          image: image ? `${SITE_URL}${image}` : null,
+          image: image ? `${siteUrl}${image}` : null,
           type: "article",
           jsonLd: {
             "@context": "https://schema.org",
             "@type": "Article",
             headline: loc.title,
             description: loc.intro,
-            image: image ? [`${SITE_URL}${image}`] : undefined,
+            image: image ? [`${siteUrl}${image}`] : undefined,
             datePublished: row.createdAt,
-            mainEntityOfPage: `${SITE_URL}/${locale}/article/${slug}`,
+            mainEntityOfPage: `${siteUrl}/${locale}/article/${slug}`,
             author: { "@type": "Organization", name: SITE_NAME },
             publisher: { "@type": "Organization", name: SITE_NAME },
           },
@@ -142,9 +148,9 @@ prerenderRouter.get("/prerender/*", async (req, res) => {
     }
 
     // Home, or any unrecognized path: fall back to generic site meta.
-    res.send(renderHead({ locale, title: strings.homeTitle, description: strings.homeDescription, path: "" }));
+    res.send(head({ title: strings.homeTitle, description: strings.homeDescription, path: "" }));
   } catch (err) {
     console.error(err);
-    res.status(500).send(renderHead({ locale, title: strings.homeTitle, description: strings.homeDescription, path: "" }));
+    res.status(500).send(head({ title: strings.homeTitle, description: strings.homeDescription, path: "" }));
   }
 });

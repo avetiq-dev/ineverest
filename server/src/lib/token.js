@@ -24,21 +24,24 @@ function base64urlDecode(encoded) {
   return Buffer.from(padded, "base64").toString("utf8");
 }
 
-export function createSessionToken(username) {
-  const payload = `${username}.${Date.now()}`;
+export function createSessionToken(username, tenant) {
+  const payload = `${username}.${tenant}.${Date.now()}`;
   const signature = sign(payload);
   return base64urlEncode(`${payload}.${signature}`);
 }
 
+// Returns { username, tenant } on success, or false if the token is missing,
+// malformed, or fails signature verification.
 export function verifySessionToken(token) {
   try {
     const decoded = base64urlDecode(token);
     const parts = decoded.split(".");
-    if (parts.length !== 3) return false;
-    const [username, timestamp, signature] = parts;
-    const expected = sign(`${username}.${timestamp}`);
+    if (parts.length !== 4) return false;
+    const [username, tenant, timestamp, signature] = parts;
+    const expected = sign(`${username}.${tenant}.${timestamp}`);
     if (signature.length !== expected.length) return false;
-    return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+    if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return false;
+    return { username, tenant };
   } catch {
     return false;
   }

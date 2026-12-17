@@ -1,33 +1,41 @@
 import { Router } from "express";
 import { createId } from "@paralleldrive/cuid2";
-import { pool } from "../db/pool.js";
-import { locales, isLocale, defaultLocale } from "../lib/i18n.js";
 import { extractIp, parseRequestMeta } from "../lib/geo.js";
 import { nowYerevanSql } from "../lib/time.js";
 
 export const publicRouter = Router();
 
-function resolveLocale(q) {
-  return isLocale(q) ? q : defaultLocale;
+function resolveLocale(req, q) {
+  return req.tenant.locales.includes(q) ? q : req.tenant.defaultLocale;
 }
+
+// --- Site config (locales, default locale, site URL for the current host) --
+
+publicRouter.get("/site-config", (req, res) => {
+  res.json({
+    locales: req.tenant.locales,
+    defaultLocale: req.tenant.defaultLocale,
+    siteUrl: req.tenant.siteUrl,
+  });
+});
 
 // --- Categories -------------------------------------------------------
 
 publicRouter.get("/categories", async (req, res) => {
-  const locale = resolveLocale(req.query.locale);
-  const [rows] = await pool.query("SELECT id, slug, translations FROM Category ORDER BY createdAt ASC");
+  const locale = resolveLocale(req, req.query.locale);
+  const [rows] = await req.db.query("SELECT id, slug, translations FROM Category ORDER BY createdAt ASC");
   res.json(
     rows.map((r) => ({
       id: r.id,
       slug: r.slug,
-      name: r.translations[locale]?.name ?? r.translations[defaultLocale]?.name ?? r.slug,
+      name: r.translations[locale]?.name ?? r.translations[req.tenant.defaultLocale]?.name ?? r.slug,
     }))
   );
 });
 
 // --- Articles -----------------------------------------------------------
 
-function toArticleSummary(row, locale) {
+function toArticleSummary(row, locale, defaultLocale) {
   const content = row.content;
   const loc = content[locale] ?? content[defaultLocale];
   return {
@@ -43,7 +51,7 @@ function toArticleSummary(row, locale) {
 }
 
 publicRouter.get("/articles", async (req, res) => {
-  const locale = resolveLocale(req.query.locale);
+  const locale = resolveLocale(req, req.query.locale);
   const categorySlug = req.query.category;
   let sql = `SELECT a.* FROM Article a JOIN Category c ON c.id = a.categoryId WHERE a.published = 1`;
   const params = [];
@@ -52,13 +60,13 @@ publicRouter.get("/articles", async (req, res) => {
     params.push(categorySlug);
   }
   sql += " ORDER BY a.createdAt DESC";
-  const [rows] = await pool.query(sql, params);
-  res.json(rows.map((r) => toArticleSummary(r, locale)));
+  const [rows] = await req.db.query(sql, params);
+  res.json(rows.map((r) => toArticleSummary(r, locale, req.tenant.defaultLocale)));
 });
 
 publicRouter.get("/articles/:slug", async (req, res) => {
-  const locale = resolveLocale(req.query.locale);
-  const [rows] = await pool.query(
+  const locale = resolveLocale(req, req.query.locale);
+  const [rows] = await req.db.query(
     `SELECT a.*, c.slug AS categorySlug, c.translations AS categoryTranslations
      FROM Article a JOIN Category c ON c.id = a.categoryId
      WHERE a.slug = ? AND a.published = 1 LIMIT 1`,
@@ -67,6 +75,7 @@ publicRouter.get("/articles/:slug", async (req, res) => {
   const row = rows[0];
   if (!row) return res.status(404).json({ error: "Not found" });
   const content = row.content;
+  const defaultLocale = req.tenant.defaultLocale;
   const loc = content[locale] ?? content[defaultLocale];
   res.json({
     id: row.id,
@@ -94,20 +103,20 @@ publicRouter.get("/ads", async (req, res) => {
     params.push(aspectRatio);
   }
   sql += " ORDER BY RAND() LIMIT 1";
-  const [rows] = await pool.query(sql, params);
+  const [rows] = await req.db.query(sql, params);
   res.json(rows[0] ?? null);
 });
 
 publicRouter.get("/ads/:id", async (req, res) => {
-  const [rows] = await pool.query("SELECT * FROM Ad WHERE id = ? LIMIT 1", [req.params.id]);
+  const [rows] = await req.db.query("SELECT * FROM Ad WHERE id = ? LIMIT 1", [req.params.id]);
   if (!rows[0]) return res.status(404).json({ error: "Not found" });
   res.json(rows[0]);
 });
 
 // --- Settings (public read, used by the overlay ad manager) ------------
 
-publicRouter.get("/settings", async (_req, res) => {
-  const [rows] = await pool.query(
+publicRouter.get("/settings", async (req, res) => {
+  const [rows] = await req.db.query(
     "SELECT rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds FROM Setting WHERE id = 'singleton' LIMIT 1"
   );
   res.json(rows[0] ?? { rewardedDelaySeconds: 5, rewardedScrollPercent: 50, rewardedRepeatEnabled: false, rewardedRepeatSeconds: 30 });
@@ -124,10 +133,10 @@ publicRouter.post("/track/visit", async (req, res) => {
   }
   const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
   const { browser, os, deviceType, country } = parseRequestMeta(ip, req.headers["user-agent"]);
-  await pool.query(
+  await req.db.query(
     `INSERT INTO Visit (id, visitorId, path, locale, ip, country, browser, os, deviceType, referrer, createdAt)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [createId(), visitorId, path || "/", resolveLocale(locale), ip, country, browser, os, deviceType, referrer || null, nowYerevanSql()]
+    [createId(), visitorId, path || "/", resolveLocale(req, locale), ip, country, browser, os, deviceType, referrer || null, nowYerevanSql()]
   );
   res.json({ ok: true });
 });
@@ -142,12 +151,10 @@ publicRouter.post("/track/click", async (req, res) => {
   }
   const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
   const { browser, os, deviceType, country } = parseRequestMeta(ip, req.headers["user-agent"]);
-  await pool.query(
+  await req.db.query(
     `INSERT INTO AdClick (id, adId, locale, path, placement, visitorId, ip, country, browser, os, deviceType, createdAt)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [createId(), adId, resolveLocale(locale), path || "/", placement || null, visitorId, ip, country, browser, os, deviceType, nowYerevanSql()]
+    [createId(), adId, resolveLocale(req, locale), path || "/", placement || null, visitorId, ip, country, browser, os, deviceType, nowYerevanSql()]
   );
   res.json({ ok: true });
 });
-
-export { locales };

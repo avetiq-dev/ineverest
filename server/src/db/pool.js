@@ -1,15 +1,6 @@
-import mysql from "mysql2/promise";
+// One-off scripts (seed-from-export.js, migrate-from-postgres.js) only ever
+// operate on the main tenant's database, so they keep using this singleton.
+// Request-handling code must use req.db (see middleware/tenant.js) instead.
+import { getPool } from "./pools.js";
 
-export const pool = mysql.createPool({
-  host: process.env.MYSQL_HOST || "localhost",
-  port: Number(process.env.MYSQL_PORT || 3306),
-  user: process.env.MYSQL_USER || "affiliate",
-  password: process.env.MYSQL_PASSWORD || "",
-  database: process.env.MYSQL_DATABASE || "affiliate_articles",
-  waitForConnections: true,
-  connectionLimit: 10,
-  decimalNumbers: true,
-  // The app and MySQL run on the same trusted host (droplet/localhost), so
-  // retrieving the server's RSA key over the loopback connection is safe.
-  allowPublicKeyRetrieval: true,
-});
+export const pool = getPool("main");

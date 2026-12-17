@@ -2,7 +2,7 @@
 import { ref } from "vue";
 import { useRoute } from "vue-router";
 import { api } from "../lib/api.js";
-import { authState } from "../lib/auth.js";
+import { authState, switchTenant } from "../lib/auth.js";
 import { adminHref } from "../lib/url.js";
 
 const links = [
@@ -25,6 +25,14 @@ async function handleLogout() {
   await api.logout().catch(() => {});
   window.location.href = adminHref("/login");
 }
+
+// Tenant data is scoped server-side by the signed session, so after
+// switching we do a full reload rather than invalidating every page's
+// cached fetch individually.
+async function handleTenantChange(event) {
+  await switchTenant(event.target.value);
+  window.location.href = adminHref("/");
+}
 </script>
 
 <template>
@@ -45,6 +53,14 @@ async function handleLogout() {
         </div>
       </div>
       <div class="flex items-center gap-2">
+        <select
+          v-if="authState.tenants.length"
+          :value="authState.tenant"
+          @change="handleTenantChange"
+          class="hidden md:block text-sm bg-slate-800 border border-slate-700 rounded-md px-2 py-1.5"
+        >
+          <option v-for="t in authState.tenants" :key="t.key" :value="t.key">{{ t.label }}</option>
+        </select>
         <button
           @click="handleLogout"
           class="hidden md:block text-sm bg-red-600 hover:bg-red-700 px-3 py-1.5 rounded-md"
@@ -75,6 +91,14 @@ async function handleLogout() {
       >
         {{ l.label }}
       </a>
+      <select
+        v-if="authState.tenants.length"
+        :value="authState.tenant"
+        @change="handleTenantChange"
+        class="text-sm bg-slate-800 border border-slate-700 rounded-md px-3 py-2.5"
+      >
+        <option v-for="t in authState.tenants" :key="t.key" :value="t.key">{{ t.label }}</option>
+      </select>
       <button
         @click="handleLogout"
         class="mt-2 text-sm bg-red-600 hover:bg-red-700 px-3 py-2.5 rounded-md text-left"
