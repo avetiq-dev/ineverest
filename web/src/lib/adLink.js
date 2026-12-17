@@ -32,6 +32,7 @@ export function openAdLink(href) {
     const url = new URL(target);
     window.location.href =
       `intent://${url.host}${url.pathname}${url.search}#Intent;scheme=https;` +
+      `action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;` +
       `package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(target)};end`;
   } else if (kind === "in_app_ios") {
     window.location.href = `x-safari-${target}`;

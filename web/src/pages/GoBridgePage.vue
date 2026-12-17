@@ -95,6 +95,7 @@ function openInBrowser() {
     const url = new URL(here);
     window.location.href =
       `intent://${url.host}${url.pathname}${url.search}#Intent;scheme=https;` +
+      `action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;` +
       `package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(here)};end`;
   } else if (env.value === "in_app_ios") {
     window.location.href = `x-safari-${here}`;
