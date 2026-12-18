@@ -33,16 +33,6 @@ const SEO_STRINGS = {
     privacyDescription: "InEverest's Privacy Policy: what data we collect, how we use cookies, and your rights as a user.",
     categoryDescription: (name) => `Browse articles in the "${name}" category on InEverest.`,
   },
-  // TODO: machine-translated placeholder copied from ru, pending a real kk translation.
-  kk: {
-    homeTitle: "InEverest — статьи о финансах, технологиях, здоровье и не только",
-    homeDescription:
-      "Читайте полезные и интересные статьи о финансах, технологиях, здоровье, путешествиях и других темах на InEverest.",
-    privacyTitle: "Политика конфиденциальности",
-    privacyDescription:
-      "Политика конфиденциальности InEverest: какие данные мы собираем, как используем cookie-файлы и какие права есть у пользователей.",
-    categoryDescription: (name) => `Статьи в категории «${name}» на InEverest.`,
-  },
 };
 
 function truncate(str, maxLen = 200) {

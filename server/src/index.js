@@ -20,8 +20,8 @@ app.use(express.json({ limit: "2mb" }));
 app.use("/uploads", express.static(uploadsDir));
 
 // Public-facing routes are scoped to whichever tenant owns the request's
-// Host header (ineverest.net -> main, kz.ineverest.net -> kz, ...). Admin
-// routes resolve their tenant from the session instead (see admin.js).
+// Host header (ineverest.net -> main). Admin routes resolve their tenant
+// from the session instead (see admin.js).
 app.use(tenantFromHost, sitemapRouter);
 app.use(tenantFromHost, prerenderRouter);
 app.use("/api", tenantFromHost, publicRouter);

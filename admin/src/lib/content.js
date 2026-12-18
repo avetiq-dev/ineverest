@@ -1,6 +1,6 @@
 // Labels for every locale any tenant might use (see server/src/tenants.js).
 // Which ones actually render is driven by the current tenant's authState.locales.
-export const localeLabels = { hy: "Հայերեն", ru: "Русский", en: "English", kk: "Қазақша" };
+export const localeLabels = { hy: "Հայերեն", ru: "Русский", en: "English" };
 
 export function emptyArticleImages() {
   return { cover: "", sections: ["", "", "", ""], items: [] };

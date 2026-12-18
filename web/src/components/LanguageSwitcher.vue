@@ -7,8 +7,8 @@ defineProps({
   locale: { type: String, required: true },
 });
 
-const labels = { hy: "ՀԱՅ", ru: "РУС", en: "ENG", kk: "ҚАЗ" };
-const flags = { hy: "🇦🇲", ru: "🇷🇺", en: "🇬🇧", kk: "🇰🇿" };
+const labels = { hy: "ՀԱՅ", ru: "РУС", en: "ENG" };
+const flags = { hy: "🇦🇲", ru: "🇷🇺", en: "🇬🇧" };
 
 const route = useRoute();
 const open = ref(false);

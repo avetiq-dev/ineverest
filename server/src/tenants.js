@@ -13,22 +13,12 @@ export const tenants = {
     siteUrl: "https://ineverest.net",
     uploadsSubdir: "main",
   },
-  kz: {
-    key: "kz",
-    label: "Kazakhstan (kz.ineverest.net)",
-    hostnames: ["kz.ineverest.net"],
-    dbName: process.env.KZ_MYSQL_DATABASE || "ineverest_kz",
-    locales: ["kk", "ru"],
-    defaultLocale: "kk",
-    siteUrl: "https://kz.ineverest.net",
-    uploadsSubdir: "kz",
-  },
 };
 
 export const defaultTenantKey = "main";
 
 // Local dev has no real subdomains, so each tenant also answers on its own
-// "<key>.localhost" host (e.g. kz.localhost:4000) — a real Host-header-based
+// "<key>.localhost" host (e.g. main.localhost:4000) — a real Host-header-based
 // lookup, not a special case, since browsers/curl resolve *.localhost to
 // 127.0.0.1 out of the box.
 function devHostnames(tenant) {
