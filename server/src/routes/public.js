@@ -1,6 +1,5 @@
 import { Router } from "express";
 import { createId } from "@paralleldrive/cuid2";
-import geoip from "geoip-lite";
 import { extractIp, isBlacklistedIp, parseRequestMeta } from "../lib/geo.js";
 import { nowYerevanSql } from "../lib/time.js";
 import { detectLocaleFromIp } from "../lib/countryLocale.js";
@@ -147,15 +146,16 @@ publicRouter.get("/ads", async (req, res) => {
     params.push(aspectRatio);
   }
 
-  // Prefer an ad targeted at the visitor's country; fall back to
-  // country-agnostic (country IS NULL) rows for the same placement.
-  const country = geoip.lookup(ip)?.country;
-  if (country) {
-    const [targeted] = await req.db.query(`${sql} AND country = ? ORDER BY RAND() LIMIT 1`, [...params, country]);
+  // Prefer an ad targeted at the page's active language; fall back to
+  // language-agnostic (locale IS NULL) rows for the same placement. Targeting
+  // follows the displayed locale, not the visitor's country, so an English
+  // page always gets the English ad regardless of where the visitor is from.
+  if (locale) {
+    const [targeted] = await req.db.query(`${sql} AND locale = ? ORDER BY RAND() LIMIT 1`, [...params, locale]);
     if (targeted[0]) return res.json(applyLocaleOverride(targeted[0], locale));
   }
 
-  sql += " AND country IS NULL ORDER BY RAND() LIMIT 1";
+  sql += " AND locale IS NULL ORDER BY RAND() LIMIT 1";
   const [rows] = await req.db.query(sql, params);
   res.json(applyLocaleOverride(rows[0], locale) ?? null);
 });

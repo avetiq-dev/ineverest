@@ -208,7 +208,7 @@ function sanitizeTranslations(translations) {
 }
 
 adminRouter.post("/ads", async (req, res) => {
-  const { imageUrl, partnerUrl, placement, aspectRatio, category = "casino", country = null, translations = null, active = true } =
+  const { imageUrl, partnerUrl, placement, aspectRatio, category = "casino", locale = null, translations = null, active = true } =
     req.body || {};
   if (!imageUrl || !partnerUrl || !placement || !aspectRatio) {
     return res.status(400).json({ error: "imageUrl, partnerUrl, placement and aspectRatio are required" });
@@ -224,14 +224,14 @@ adminRouter.post("/ads", async (req, res) => {
   }
   const id = createId();
   await req.db.query(
-    "INSERT INTO Ad (id, imageUrl, partnerUrl, placement, aspectRatio, category, country, translations, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    [id, imageUrl, partnerUrl, placement, aspectRatio, category, country || null, JSON.stringify(cleanTranslations), !!active]
+    "INSERT INTO Ad (id, imageUrl, partnerUrl, placement, aspectRatio, category, locale, translations, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [id, imageUrl, partnerUrl, placement, aspectRatio, category, locale || null, JSON.stringify(cleanTranslations), !!active]
   );
   res.json({ id });
 });
 
 adminRouter.put("/ads/:id", async (req, res) => {
-  const { imageUrl, partnerUrl, placement, aspectRatio, category = "casino", country = null, translations = null, active } =
+  const { imageUrl, partnerUrl, placement, aspectRatio, category = "casino", locale = null, translations = null, active } =
     req.body || {};
   if (imageUrl && !isLocalUploadPath(imageUrl)) {
     return res.status(400).json({ error: "imageUrl must be an uploaded file, not a URL" });
@@ -243,8 +243,8 @@ adminRouter.put("/ads/:id", async (req, res) => {
     return res.status(400).json({ error: err.message });
   }
   await req.db.query(
-    "UPDATE Ad SET imageUrl = ?, partnerUrl = ?, placement = ?, aspectRatio = ?, category = ?, country = ?, translations = ?, active = ? WHERE id = ?",
-    [imageUrl, partnerUrl, placement, aspectRatio, category, country || null, JSON.stringify(cleanTranslations), !!active, req.params.id]
+    "UPDATE Ad SET imageUrl = ?, partnerUrl = ?, placement = ?, aspectRatio = ?, category = ?, locale = ?, translations = ?, active = ? WHERE id = ?",
+    [imageUrl, partnerUrl, placement, aspectRatio, category, locale || null, JSON.stringify(cleanTranslations), !!active, req.params.id]
   );
   res.json({ ok: true });
 });
