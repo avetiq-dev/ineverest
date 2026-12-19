@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, ref } from "vue";
+import { ref, watch } from "vue";
 import { t } from "../i18n";
 import { getAd } from "../lib/api";
 import { adHref } from "../lib/adLink";
@@ -12,9 +12,13 @@ const props = defineProps({
 const sizeClasses = "w-full aspect-[768/192] max-h-48";
 const ad = ref(null);
 
-onMounted(async () => {
-  ad.value = await getAd("in_content", "banner_wide", props.locale);
-});
+watch(
+  () => props.locale,
+  async (locale) => {
+    ad.value = await getAd("in_content", "banner_wide", locale);
+  },
+  { immediate: true }
+);
 </script>
 
 <template>

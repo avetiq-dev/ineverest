@@ -51,6 +51,8 @@ async function refreshRewarded() {
 
 onMounted(loadAds);
 
+watch(locale, loadAds);
+
 watch(
   () => route.fullPath,
   () => {
