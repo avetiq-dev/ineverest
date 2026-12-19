@@ -208,8 +208,17 @@ function sanitizeTranslations(translations) {
 }
 
 adminRouter.post("/ads", async (req, res) => {
-  const { imageUrl, partnerUrl, placement, aspectRatio, category = "casino", locale = null, translations = null, active = true } =
-    req.body || {};
+  const {
+    imageUrl,
+    partnerUrl,
+    backupUrl = null,
+    placement,
+    aspectRatio,
+    category = "casino",
+    locale = null,
+    translations = null,
+    active = true,
+  } = req.body || {};
   if (!imageUrl || !partnerUrl || !placement || !aspectRatio) {
     return res.status(400).json({ error: "imageUrl, partnerUrl, placement and aspectRatio are required" });
   }
@@ -224,15 +233,24 @@ adminRouter.post("/ads", async (req, res) => {
   }
   const id = createId();
   await req.db.query(
-    "INSERT INTO Ad (id, imageUrl, partnerUrl, placement, aspectRatio, category, locale, translations, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    [id, imageUrl, partnerUrl, placement, aspectRatio, category, locale || null, JSON.stringify(cleanTranslations), !!active]
+    "INSERT INTO Ad (id, imageUrl, partnerUrl, backupUrl, placement, aspectRatio, category, locale, translations, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [id, imageUrl, partnerUrl, backupUrl || null, placement, aspectRatio, category, locale || null, JSON.stringify(cleanTranslations), !!active]
   );
   res.json({ id });
 });
 
 adminRouter.put("/ads/:id", async (req, res) => {
-  const { imageUrl, partnerUrl, placement, aspectRatio, category = "casino", locale = null, translations = null, active } =
-    req.body || {};
+  const {
+    imageUrl,
+    partnerUrl,
+    backupUrl = null,
+    placement,
+    aspectRatio,
+    category = "casino",
+    locale = null,
+    translations = null,
+    active,
+  } = req.body || {};
   if (imageUrl && !isLocalUploadPath(imageUrl)) {
     return res.status(400).json({ error: "imageUrl must be an uploaded file, not a URL" });
   }
@@ -243,8 +261,8 @@ adminRouter.put("/ads/:id", async (req, res) => {
     return res.status(400).json({ error: err.message });
   }
   await req.db.query(
-    "UPDATE Ad SET imageUrl = ?, partnerUrl = ?, placement = ?, aspectRatio = ?, category = ?, locale = ?, translations = ?, active = ? WHERE id = ?",
-    [imageUrl, partnerUrl, placement, aspectRatio, category, locale || null, JSON.stringify(cleanTranslations), !!active, req.params.id]
+    "UPDATE Ad SET imageUrl = ?, partnerUrl = ?, backupUrl = ?, placement = ?, aspectRatio = ?, category = ?, locale = ?, translations = ?, active = ? WHERE id = ?",
+    [imageUrl, partnerUrl, backupUrl || null, placement, aspectRatio, category, locale || null, JSON.stringify(cleanTranslations), !!active, req.params.id]
   );
   res.json({ ok: true });
 });
@@ -258,7 +276,7 @@ adminRouter.delete("/ads/:id", async (req, res) => {
 
 adminRouter.get("/settings", async (req, res) => {
   const [rows] = await req.db.query(
-    "SELECT rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds, blacklistedIps, adFallbackUrl FROM Setting WHERE id = 'singleton' LIMIT 1"
+    "SELECT rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds, blacklistedIps, defaultBackupUrl FROM Setting WHERE id = 'singleton' LIMIT 1"
   );
   res.json(
     rows[0] ?? {
@@ -267,7 +285,7 @@ adminRouter.get("/settings", async (req, res) => {
       rewardedRepeatEnabled: false,
       rewardedRepeatSeconds: 30,
       blacklistedIps: "",
-      adFallbackUrl: "",
+      defaultBackupUrl: "",
     }
   );
 });
@@ -279,7 +297,7 @@ adminRouter.put("/settings", async (req, res) => {
     rewardedRepeatEnabled,
     rewardedRepeatSeconds,
     blacklistedIps = "",
-    adFallbackUrl = "",
+    defaultBackupUrl = "",
   } = req.body || {};
   if (typeof rewardedDelaySeconds !== "number" || rewardedDelaySeconds < 0) {
     return res.status(400).json({ error: "rewardedDelaySeconds must be a non-negative number" });
@@ -296,15 +314,15 @@ adminRouter.put("/settings", async (req, res) => {
   if (typeof blacklistedIps !== "string") {
     return res.status(400).json({ error: "blacklistedIps must be a string" });
   }
-  if (typeof adFallbackUrl !== "string") {
-    return res.status(400).json({ error: "adFallbackUrl must be a string" });
+  if (typeof defaultBackupUrl !== "string") {
+    return res.status(400).json({ error: "defaultBackupUrl must be a string" });
   }
-  if (adFallbackUrl && !/^https?:\/\//i.test(adFallbackUrl)) {
-    return res.status(400).json({ error: "adFallbackUrl must start with http:// or https://" });
+  if (defaultBackupUrl && !/^https?:\/\//i.test(defaultBackupUrl)) {
+    return res.status(400).json({ error: "defaultBackupUrl must start with http:// or https://" });
   }
   await req.db.query(
-    "UPDATE Setting SET rewardedDelaySeconds = ?, rewardedScrollPercent = ?, rewardedRepeatEnabled = ?, rewardedRepeatSeconds = ?, blacklistedIps = ?, adFallbackUrl = ? WHERE id = 'singleton'",
-    [rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds, blacklistedIps, adFallbackUrl || null]
+    "UPDATE Setting SET rewardedDelaySeconds = ?, rewardedScrollPercent = ?, rewardedRepeatEnabled = ?, rewardedRepeatSeconds = ?, blacklistedIps = ?, defaultBackupUrl = ? WHERE id = 'singleton'",
+    [rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds, blacklistedIps, defaultBackupUrl || null]
   );
   res.json({ ok: true });
 });

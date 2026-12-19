@@ -8,7 +8,7 @@ const rewardedRepeatEnabled = ref(false);
 const rewardedRepeatSeconds = ref(30);
 const blacklistedIpList = ref([]);
 const ipInput = ref("");
-const adFallbackUrl = ref("");
+const defaultBackupUrl = ref("");
 const loading = ref(true);
 const saving = ref(false);
 const error = ref("");
@@ -27,7 +27,7 @@ onMounted(async () => {
     .split(/[\n,]/)
     .map((s) => s.trim())
     .filter(Boolean);
-  adFallbackUrl.value = data.adFallbackUrl || "";
+  defaultBackupUrl.value = data.defaultBackupUrl || "";
   loading.value = false;
 });
 
@@ -63,7 +63,7 @@ async function handleSave() {
       rewardedRepeatEnabled: !!rewardedRepeatEnabled.value,
       rewardedRepeatSeconds: Number(rewardedRepeatSeconds.value),
       blacklistedIps: blacklistedIpList.value.join("\n"),
-      adFallbackUrl: adFallbackUrl.value.trim(),
+      defaultBackupUrl: defaultBackupUrl.value.trim(),
     });
     saved.value = true;
   } catch (e) {
@@ -148,20 +148,6 @@ async function handleClearReports() {
       </div>
 
       <div class="flex flex-col gap-1 border-t border-slate-100 pt-4">
-        <label class="text-xs font-medium text-slate-600">Ad fallback URL</label>
-        <input
-          type="url"
-          placeholder="https://example.com/fallback"
-          class="border border-slate-300 rounded-md px-2 py-1.5 text-sm"
-          v-model="adFallbackUrl"
-        />
-        <p class="text-[11px] text-slate-400">
-          Before redirecting to a partner link, the site checks whether it's reachable. If it isn't (dead domain, blocked,
-          timed out), the visitor is sent here instead. Leave empty to just show the partner link either way.
-        </p>
-      </div>
-
-      <div class="flex flex-col gap-1 border-t border-slate-100 pt-4">
         <label class="text-xs font-medium text-slate-600">Blacklisted IPs</label>
         <div class="flex items-start gap-2 border border-slate-300 rounded-md px-2.5 py-2 flex-wrap focus-within:ring-2 focus-within:ring-indigo-100 focus-within:border-indigo-400">
           <svg class="h-4 w-4 text-slate-400 mt-1.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
@@ -194,6 +180,19 @@ async function handleClearReports() {
         <p class="text-[11px] text-slate-400">
           Visitors from these IPs never see casino ads — a non-casino ad is shown instead (or none, if no non-casino ad is active).
           Press Enter or comma after typing an IP to add it.
+        </p>
+      </div>
+
+      <div class="flex flex-col gap-1 border-t border-slate-100 pt-4">
+        <label class="text-xs font-medium text-slate-600">Default backup URL (optional)</label>
+        <input
+          class="border border-slate-300 rounded-md px-2 py-1.5 text-sm"
+          v-model="defaultBackupUrl"
+          placeholder="https://backup-site.com"
+        />
+        <p class="text-[11px] text-slate-400">
+          Used for any ad whose partner link doesn't load for a visitor and which doesn't have its own Backup URL set
+          (set per-ad on the Ads page to override this for a specific ad).
         </p>
       </div>
 

@@ -103,19 +103,27 @@ onMounted(async () => {
     openInBrowser();
   } else {
     redirectTimer = setTimeout(async () => {
-      const target = (await isReachable(data.partnerUrl)) ? data.partnerUrl : await resolveFallbackUrl();
+      const target = (await isReachable(data.partnerUrl)) ? data.partnerUrl : await resolveBackupUrl(data);
       window.location.replace(target);
     }, REDIRECT_DELAY_MS);
   }
 });
 
-async function resolveFallbackUrl() {
+// If the partner link didn't respond (e.g. blocked in the visitor's country),
+// fall back first to the ad's own backup link (set per-ad in admin, since
+// different campaigns need different backups), then to the site-wide default
+// backup URL (Settings page), so admins don't have to set one per ad. If
+// neither is set/safe, stay on the partner URL anyway — a dead link is still
+// better than a silent no-op.
+async function resolveBackupUrl(data) {
+  if (data.backupUrl && isSafeUrl(data.backupUrl)) return data.backupUrl;
   try {
     const settings = await getSettings();
-    return settings?.adFallbackUrl || homeHref;
+    if (settings?.defaultBackupUrl && isSafeUrl(settings.defaultBackupUrl)) return settings.defaultBackupUrl;
   } catch {
-    return homeHref;
+    // ignore, fall through to partnerUrl
   }
+  return data.partnerUrl;
 }
 
 onUnmounted(() => {

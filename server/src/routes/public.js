@@ -176,7 +176,7 @@ publicRouter.get("/ads/:id", async (req, res) => {
 
 publicRouter.get("/settings", async (req, res) => {
   const [rows] = await req.db.query(
-    "SELECT rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds, adFallbackUrl FROM Setting WHERE id = 'singleton' LIMIT 1"
+    "SELECT rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds, defaultBackupUrl FROM Setting WHERE id = 'singleton' LIMIT 1"
   );
   res.json(
     rows[0] ?? {
@@ -184,7 +184,7 @@ publicRouter.get("/settings", async (req, res) => {
       rewardedScrollPercent: 50,
       rewardedRepeatEnabled: false,
       rewardedRepeatSeconds: 30,
-      adFallbackUrl: null,
+      defaultBackupUrl: null,
     }
   );
 });
