@@ -110,8 +110,21 @@ publicRouter.get("/articles/:slug", async (req, res) => {
 
 // --- Ads ------------------------------------------------------------
 
+// Applies a per-locale imageUrl/partnerUrl override (see Ad.translations) on
+// top of the ad's defaults, if one exists for the given locale.
+function applyLocaleOverride(ad, locale) {
+  if (!ad) return ad;
+  const override = ad.translations?.[locale];
+  if (!override) return ad;
+  return {
+    ...ad,
+    imageUrl: override.imageUrl || ad.imageUrl,
+    partnerUrl: override.partnerUrl || ad.partnerUrl,
+  };
+}
+
 publicRouter.get("/ads", async (req, res) => {
-  const { placement, aspectRatio } = req.query;
+  const { placement, aspectRatio, locale } = req.query;
   if (!placement) return res.status(400).json({ error: "placement is required" });
 
   const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
@@ -121,7 +134,7 @@ publicRouter.get("/ads", async (req, res) => {
     // other placement (seeded as the "blocked-ip-placeholder" Ad row per tenant).
     if (placement === "rewarded") return res.json(null);
     const [rows] = await req.db.query("SELECT * FROM Ad WHERE id = 'blocked-ip-placeholder' AND active = 1 LIMIT 1");
-    if (rows[0]) return res.json(rows[0]);
+    if (rows[0]) return res.json(applyLocaleOverride(rows[0], locale));
   }
 
   let sql = "SELECT * FROM Ad WHERE placement = ? AND active = 1";
@@ -136,18 +149,18 @@ publicRouter.get("/ads", async (req, res) => {
   const country = geoip.lookup(ip)?.country;
   if (country) {
     const [targeted] = await req.db.query(`${sql} AND country = ? ORDER BY RAND() LIMIT 1`, [...params, country]);
-    if (targeted[0]) return res.json(targeted[0]);
+    if (targeted[0]) return res.json(applyLocaleOverride(targeted[0], locale));
   }
 
   sql += " AND country IS NULL ORDER BY RAND() LIMIT 1";
   const [rows] = await req.db.query(sql, params);
-  res.json(rows[0] ?? null);
+  res.json(applyLocaleOverride(rows[0], locale) ?? null);
 });
 
 publicRouter.get("/ads/:id", async (req, res) => {
   const [rows] = await req.db.query("SELECT * FROM Ad WHERE id = ? LIMIT 1", [req.params.id]);
   if (!rows[0]) return res.status(404).json({ error: "Not found" });
-  res.json(rows[0]);
+  res.json(applyLocaleOverride(rows[0], req.query.locale));
 });
 
 // --- Settings (public read, used by the overlay ad manager) ------------

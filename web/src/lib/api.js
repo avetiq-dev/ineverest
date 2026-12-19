@@ -27,14 +27,16 @@ export function getArticle(slug, locale) {
   return request(`/articles/${encodeURIComponent(slug)}?locale=${encodeURIComponent(locale)}`);
 }
 
-export function getAd(placement, aspectRatio) {
+export function getAd(placement, aspectRatio, locale) {
   const params = new URLSearchParams({ placement });
   if (aspectRatio) params.set("aspectRatio", aspectRatio);
+  if (locale) params.set("locale", locale);
   return request(`/ads?${params.toString()}`);
 }
 
-export function getAdById(id) {
-  return request(`/ads/${encodeURIComponent(id)}`);
+export function getAdById(id, locale) {
+  const params = locale ? `?locale=${encodeURIComponent(locale)}` : "";
+  return request(`/ads/${encodeURIComponent(id)}${params}`);
 }
 
 export function getSettings() {

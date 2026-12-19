@@ -58,7 +58,7 @@ onMounted(async () => {
   const adId = route.params.adId;
   let data = null;
   try {
-    data = await getAdById(adId);
+    data = await getAdById(adId, locale);
   } catch {
     data = null;
   }

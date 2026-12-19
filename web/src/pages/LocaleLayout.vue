@@ -26,12 +26,12 @@ const rewardedAd = ref(null);
 
 async function loadAds() {
   const [top, bottom, left, right, full, rewarded] = await Promise.all([
-    getAd("top_anchor", "banner_thin"),
-    getAd("bottom_anchor", "banner_wide"),
-    getAd("left_sidebar", "portrait"),
-    getAd("right_sidebar", "portrait"),
-    getAd("full_page", "portrait"),
-    getAd("rewarded", "portrait"),
+    getAd("top_anchor", "banner_thin", locale.value),
+    getAd("bottom_anchor", "banner_wide", locale.value),
+    getAd("left_sidebar", "portrait", locale.value),
+    getAd("right_sidebar", "portrait", locale.value),
+    getAd("full_page", "portrait", locale.value),
+    getAd("rewarded", "portrait", locale.value),
   ]);
   topAd.value = top;
   bottomAd.value = bottom;
@@ -46,7 +46,7 @@ function handleTopAnchorDismissed() {
 }
 
 async function refreshRewarded() {
-  rewardedAd.value = await getAd("rewarded", "portrait");
+  rewardedAd.value = await getAd("rewarded", "portrait", locale.value);
 }
 
 onMounted(loadAds);

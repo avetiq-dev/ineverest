@@ -1,7 +1,8 @@
 <script setup>
 import { computed, onMounted, ref } from "vue";
 import { api } from "../lib/api.js";
-import { COUNTRIES } from "../lib/content.js";
+import { COUNTRIES, localeLabels } from "../lib/content.js";
+import { authState } from "../lib/auth.js";
 
 const PLACEMENTS = [
   {
@@ -78,6 +79,28 @@ function findOption(ad) {
   return PLACEMENTS.find((p) => p.dbPlacement === ad.placement && p.ratio === ad.aspectRatio);
 }
 
+const locales = computed(() => authState.locales);
+
+// Per-locale overrides: { [locale]: { imageUrl, partnerUrl } }. A locale only
+// ends up in the payload sent to the API if one of its fields is non-empty
+// (see buildTranslationsPayload) — an empty entry just means "use the default".
+function overrideFor(store, locale) {
+  if (!store[locale]) store[locale] = { imageUrl: "", partnerUrl: "" };
+  return store[locale];
+}
+
+function buildTranslationsPayload(store) {
+  const out = {};
+  for (const [loc, v] of Object.entries(store)) {
+    if (v.imageUrl || v.partnerUrl) out[loc] = { imageUrl: v.imageUrl || undefined, partnerUrl: v.partnerUrl || undefined };
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+function overrideCount(ad) {
+  return ad.translations ? Object.keys(ad.translations).length : 0;
+}
+
 const ads = ref([]);
 const imageUrl = ref("");
 const partnerUrl = ref("");
@@ -86,6 +109,10 @@ const categoryValue = ref(CATEGORIES[0].value);
 const countryValue = ref("");
 const error = ref("");
 const uploading = ref(false);
+const showOverrides = ref(false);
+const translationsValue = ref({});
+const activeOverrideLocale = ref(locales.value[0]);
+const overrideUploading = ref(false);
 
 const editingId = ref(null);
 const editImageUrl = ref("");
@@ -95,6 +122,10 @@ const editCountry = ref("");
 const editUploading = ref(false);
 const editError = ref("");
 const editSaving = ref(false);
+const editShowOverrides = ref(false);
+const editTranslations = ref({});
+const editActiveOverrideLocale = ref(locales.value[0]);
+const editOverrideUploading = ref(false);
 
 const selected = computed(() => PLACEMENTS.find((p) => p.value === placementValue.value));
 
@@ -118,14 +149,33 @@ async function handleCreate() {
       aspectRatio: selected.value.ratio,
       category: categoryValue.value,
       country: countryValue.value || null,
+      translations: buildTranslationsPayload(translationsValue.value),
       active: true,
     });
     imageUrl.value = "";
     partnerUrl.value = "";
     countryValue.value = "";
+    translationsValue.value = {};
+    showOverrides.value = false;
     await load();
   } catch (e) {
     error.value = e.message || "Failed to create ad";
+  }
+}
+
+async function handleOverrideFileSelected(e) {
+  const file = e.target.files?.[0];
+  e.target.value = "";
+  if (!file) return;
+  error.value = "";
+  overrideUploading.value = true;
+  try {
+    const data = await api.uploadAdImage(file);
+    overrideFor(translationsValue.value, activeOverrideLocale.value).imageUrl = data.imageUrl;
+  } catch (err) {
+    error.value = err.message || "Failed to upload image";
+  } finally {
+    overrideUploading.value = false;
   }
 }
 
@@ -156,11 +206,34 @@ function startEdit(ad) {
   editPartnerUrl.value = ad.partnerUrl;
   editCategory.value = ad.category || CATEGORIES[0].value;
   editCountry.value = ad.country || "";
+  const translations = {};
+  for (const [loc, v] of Object.entries(ad.translations || {})) {
+    translations[loc] = { imageUrl: v.imageUrl || "", partnerUrl: v.partnerUrl || "" };
+  }
+  editTranslations.value = translations;
+  editShowOverrides.value = Object.keys(translations).length > 0;
+  editActiveOverrideLocale.value = locales.value[0];
   editError.value = "";
 }
 
 function cancelEdit() {
   editingId.value = null;
+}
+
+async function handleEditOverrideFileSelected(e) {
+  const file = e.target.files?.[0];
+  e.target.value = "";
+  if (!file) return;
+  editError.value = "";
+  editOverrideUploading.value = true;
+  try {
+    const data = await api.uploadAdImage(file);
+    overrideFor(editTranslations.value, editActiveOverrideLocale.value).imageUrl = data.imageUrl;
+  } catch (err) {
+    editError.value = err.message || "Failed to upload image";
+  } finally {
+    editOverrideUploading.value = false;
+  }
 }
 
 async function handleEditFileSelected(e) {
@@ -197,6 +270,7 @@ async function handleSaveEdit(ad) {
       partnerUrl: editPartnerUrl.value,
       category: editCategory.value,
       country: editCountry.value || null,
+      translations: buildTranslationsPayload(editTranslations.value),
     });
     editingId.value = null;
     await load();
@@ -291,6 +365,57 @@ function groupFor(p) {
         </div>
       </div>
 
+      <div class="flex flex-col gap-2 border-t border-slate-100 pt-3">
+        <button type="button" @click="showOverrides = !showOverrides" class="self-start text-xs font-semibold text-indigo-600 hover:underline">
+          {{ showOverrides ? "Hide" : "Add" }} per-language overrides (optional)
+        </button>
+        <div v-if="showOverrides" class="flex flex-col gap-2">
+          <p class="text-[11px] text-slate-400">
+            Override the image and/or link for specific languages. Leave blank to use the default above.
+          </p>
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              v-for="l in locales"
+              :key="l"
+              type="button"
+              @click="activeOverrideLocale = l"
+              class="px-2.5 py-1 rounded-md text-xs font-medium"
+              :class="activeOverrideLocale === l ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'"
+            >
+              {{ localeLabels[l] || l }}
+              <span v-if="translationsValue[l]?.imageUrl || translationsValue[l]?.partnerUrl">&bull;</span>
+            </button>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-medium text-slate-600">Image override for {{ localeLabels[activeOverrideLocale] }}</label>
+            <div class="flex items-center gap-2">
+              <label class="shrink-0 text-xs font-semibold text-indigo-600 border border-indigo-200 rounded-md px-3 py-1.5 cursor-pointer hover:bg-indigo-50">
+                {{ overrideUploading ? "Uploading..." : "Upload file" }}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  class="hidden"
+                  @change="handleOverrideFileSelected"
+                  :disabled="overrideUploading"
+                />
+              </label>
+              <span class="text-xs text-slate-500 truncate">{{ overrideFor(translationsValue, activeOverrideLocale).imageUrl || "Using default image" }}</span>
+            </div>
+            <div v-if="overrideFor(translationsValue, activeOverrideLocale).imageUrl" class="mt-1 h-16 w-fit rounded-md overflow-hidden border border-slate-200 bg-slate-50">
+              <img :src="overrideFor(translationsValue, activeOverrideLocale).imageUrl" alt="" class="h-full w-auto object-contain" />
+            </div>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-medium text-slate-600">Link override for {{ localeLabels[activeOverrideLocale] }}</label>
+            <input
+              class="border border-slate-300 rounded-md px-2 py-1.5 text-sm"
+              v-model="overrideFor(translationsValue, activeOverrideLocale).partnerUrl"
+              placeholder="Using default link"
+            />
+          </div>
+        </div>
+      </div>
+
       <button type="submit" class="bg-indigo-600 text-white rounded-md py-2 text-sm font-semibold hover:bg-indigo-700">
         Add ad
       </button>
@@ -344,6 +469,58 @@ function groupFor(p) {
                 <option v-for="c in COUNTRIES" :key="c.code" :value="c.code">{{ c.name }}</option>
               </select>
             </div>
+
+            <div class="flex flex-col gap-2 border-t border-slate-100 pt-3">
+              <button type="button" @click="editShowOverrides = !editShowOverrides" class="self-start text-xs font-semibold text-indigo-600 hover:underline">
+                {{ editShowOverrides ? "Hide" : "Add" }} per-language overrides (optional)
+              </button>
+              <div v-if="editShowOverrides" class="flex flex-col gap-2">
+                <p class="text-[11px] text-slate-400">
+                  Override the image and/or link for specific languages. Leave blank to use the default above.
+                </p>
+                <div class="flex flex-wrap gap-1.5">
+                  <button
+                    v-for="l in locales"
+                    :key="l"
+                    type="button"
+                    @click="editActiveOverrideLocale = l"
+                    class="px-2.5 py-1 rounded-md text-xs font-medium"
+                    :class="editActiveOverrideLocale === l ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'"
+                  >
+                    {{ localeLabels[l] || l }}
+                    <span v-if="editTranslations[l]?.imageUrl || editTranslations[l]?.partnerUrl">&bull;</span>
+                  </button>
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label class="text-xs font-medium text-slate-600">Image override for {{ localeLabels[editActiveOverrideLocale] }}</label>
+                  <div class="flex items-center gap-2">
+                    <label class="shrink-0 text-xs font-semibold text-indigo-600 border border-indigo-200 rounded-md px-3 py-1.5 cursor-pointer hover:bg-indigo-50">
+                      {{ editOverrideUploading ? "Uploading..." : "Upload file" }}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
+                        class="hidden"
+                        @change="handleEditOverrideFileSelected"
+                        :disabled="editOverrideUploading"
+                      />
+                    </label>
+                    <span class="text-xs text-slate-500 truncate">{{ overrideFor(editTranslations, editActiveOverrideLocale).imageUrl || "Using default image" }}</span>
+                  </div>
+                  <div v-if="overrideFor(editTranslations, editActiveOverrideLocale).imageUrl" class="mt-1 h-16 w-fit rounded-md overflow-hidden border border-slate-200 bg-slate-50">
+                    <img :src="overrideFor(editTranslations, editActiveOverrideLocale).imageUrl" alt="" class="h-full w-auto object-contain" />
+                  </div>
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label class="text-xs font-medium text-slate-600">Link override for {{ localeLabels[editActiveOverrideLocale] }}</label>
+                  <input
+                    class="border border-slate-300 rounded-md px-2 py-1.5 text-sm"
+                    v-model="overrideFor(editTranslations, editActiveOverrideLocale).partnerUrl"
+                    placeholder="Using default link"
+                  />
+                </div>
+              </div>
+            </div>
+
             <p v-if="editError" class="text-sm text-red-600">{{ editError }}</p>
             <div class="flex items-center gap-3">
               <button
@@ -371,6 +548,12 @@ function groupFor(p) {
                   class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700"
                 >
                   {{ COUNTRIES.find((c) => c.code === ad.country)?.name || ad.country }}
+                </span>
+                <span
+                  v-if="overrideCount(ad) > 0"
+                  class="text-xs font-semibold px-2 py-0.5 rounded-full bg-sky-100 text-sky-700"
+                >
+                  {{ overrideCount(ad) }} lang override{{ overrideCount(ad) > 1 ? "s" : "" }}
                 </span>
                 <span
                   v-if="ad.category && ad.category !== 'casino'"

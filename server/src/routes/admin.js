@@ -185,30 +185,66 @@ adminRouter.post("/ads/upload", upload.single("image"), async (req, res) => {
   res.json({ imageUrl: `/uploads/${req.tenant.uploadsSubdir}/ads/${req.file.filename}` });
 });
 
+// Per-locale overrides are `{ [locale]: { imageUrl?, partnerUrl? } }`; either
+// field may be omitted to fall back to the ad's default imageUrl/partnerUrl.
+// Strips empty entries so an override only exists when it actually overrides
+// something.
+function sanitizeTranslations(translations) {
+  if (!translations || typeof translations !== "object") return null;
+  const clean = {};
+  for (const [locale, override] of Object.entries(translations)) {
+    if (!override || typeof override !== "object") continue;
+    const entry = {};
+    if (override.imageUrl) {
+      if (!isLocalUploadPath(override.imageUrl)) {
+        throw new Error(`translations.${locale}.imageUrl must be an uploaded file, not a URL`);
+      }
+      entry.imageUrl = override.imageUrl;
+    }
+    if (override.partnerUrl) entry.partnerUrl = override.partnerUrl;
+    if (Object.keys(entry).length) clean[locale] = entry;
+  }
+  return Object.keys(clean).length ? clean : null;
+}
+
 adminRouter.post("/ads", async (req, res) => {
-  const { imageUrl, partnerUrl, placement, aspectRatio, category = "casino", country = null, active = true } = req.body || {};
+  const { imageUrl, partnerUrl, placement, aspectRatio, category = "casino", country = null, translations = null, active = true } =
+    req.body || {};
   if (!imageUrl || !partnerUrl || !placement || !aspectRatio) {
     return res.status(400).json({ error: "imageUrl, partnerUrl, placement and aspectRatio are required" });
   }
   if (!isLocalUploadPath(imageUrl)) {
     return res.status(400).json({ error: "imageUrl must be an uploaded file, not a URL" });
   }
+  let cleanTranslations;
+  try {
+    cleanTranslations = sanitizeTranslations(translations);
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
   const id = createId();
   await req.db.query(
-    "INSERT INTO Ad (id, imageUrl, partnerUrl, placement, aspectRatio, category, country, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-    [id, imageUrl, partnerUrl, placement, aspectRatio, category, country || null, !!active]
+    "INSERT INTO Ad (id, imageUrl, partnerUrl, placement, aspectRatio, category, country, translations, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [id, imageUrl, partnerUrl, placement, aspectRatio, category, country || null, JSON.stringify(cleanTranslations), !!active]
   );
   res.json({ id });
 });
 
 adminRouter.put("/ads/:id", async (req, res) => {
-  const { imageUrl, partnerUrl, placement, aspectRatio, category = "casino", country = null, active } = req.body || {};
+  const { imageUrl, partnerUrl, placement, aspectRatio, category = "casino", country = null, translations = null, active } =
+    req.body || {};
   if (imageUrl && !isLocalUploadPath(imageUrl)) {
     return res.status(400).json({ error: "imageUrl must be an uploaded file, not a URL" });
   }
+  let cleanTranslations;
+  try {
+    cleanTranslations = sanitizeTranslations(translations);
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
   await req.db.query(
-    "UPDATE Ad SET imageUrl = ?, partnerUrl = ?, placement = ?, aspectRatio = ?, category = ?, country = ?, active = ? WHERE id = ?",
-    [imageUrl, partnerUrl, placement, aspectRatio, category, country || null, !!active, req.params.id]
+    "UPDATE Ad SET imageUrl = ?, partnerUrl = ?, placement = ?, aspectRatio = ?, category = ?, country = ?, translations = ?, active = ? WHERE id = ?",
+    [imageUrl, partnerUrl, placement, aspectRatio, category, country || null, JSON.stringify(cleanTranslations), !!active, req.params.id]
   );
   res.json({ ok: true });
 });

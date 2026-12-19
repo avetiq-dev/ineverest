@@ -13,7 +13,7 @@ const sizeClasses = "w-full aspect-[768/192] max-h-48";
 const ad = ref(null);
 
 onMounted(async () => {
-  ad.value = await getAd("in_content", "banner_wide");
+  ad.value = await getAd("in_content", "banner_wide", props.locale);
 });
 </script>
 
