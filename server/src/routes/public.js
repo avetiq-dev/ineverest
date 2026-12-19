@@ -176,9 +176,17 @@ publicRouter.get("/ads/:id", async (req, res) => {
 
 publicRouter.get("/settings", async (req, res) => {
   const [rows] = await req.db.query(
-    "SELECT rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds FROM Setting WHERE id = 'singleton' LIMIT 1"
+    "SELECT rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds, adFallbackUrl FROM Setting WHERE id = 'singleton' LIMIT 1"
   );
-  res.json(rows[0] ?? { rewardedDelaySeconds: 5, rewardedScrollPercent: 50, rewardedRepeatEnabled: false, rewardedRepeatSeconds: 30 });
+  res.json(
+    rows[0] ?? {
+      rewardedDelaySeconds: 5,
+      rewardedScrollPercent: 50,
+      rewardedRepeatEnabled: false,
+      rewardedRepeatSeconds: 30,
+      adFallbackUrl: null,
+    }
+  );
 });
 
 // --- Tracking ------------------------------------------------------------

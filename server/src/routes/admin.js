@@ -258,7 +258,7 @@ adminRouter.delete("/ads/:id", async (req, res) => {
 
 adminRouter.get("/settings", async (req, res) => {
   const [rows] = await req.db.query(
-    "SELECT rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds, blacklistedIps FROM Setting WHERE id = 'singleton' LIMIT 1"
+    "SELECT rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds, blacklistedIps, adFallbackUrl FROM Setting WHERE id = 'singleton' LIMIT 1"
   );
   res.json(
     rows[0] ?? {
@@ -267,12 +267,20 @@ adminRouter.get("/settings", async (req, res) => {
       rewardedRepeatEnabled: false,
       rewardedRepeatSeconds: 30,
       blacklistedIps: "",
+      adFallbackUrl: "",
     }
   );
 });
 
 adminRouter.put("/settings", async (req, res) => {
-  const { rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds, blacklistedIps = "" } = req.body || {};
+  const {
+    rewardedDelaySeconds,
+    rewardedScrollPercent,
+    rewardedRepeatEnabled,
+    rewardedRepeatSeconds,
+    blacklistedIps = "",
+    adFallbackUrl = "",
+  } = req.body || {};
   if (typeof rewardedDelaySeconds !== "number" || rewardedDelaySeconds < 0) {
     return res.status(400).json({ error: "rewardedDelaySeconds must be a non-negative number" });
   }
@@ -288,9 +296,15 @@ adminRouter.put("/settings", async (req, res) => {
   if (typeof blacklistedIps !== "string") {
     return res.status(400).json({ error: "blacklistedIps must be a string" });
   }
+  if (typeof adFallbackUrl !== "string") {
+    return res.status(400).json({ error: "adFallbackUrl must be a string" });
+  }
+  if (adFallbackUrl && !/^https?:\/\//i.test(adFallbackUrl)) {
+    return res.status(400).json({ error: "adFallbackUrl must start with http:// or https://" });
+  }
   await req.db.query(
-    "UPDATE Setting SET rewardedDelaySeconds = ?, rewardedScrollPercent = ?, rewardedRepeatEnabled = ?, rewardedRepeatSeconds = ?, blacklistedIps = ? WHERE id = 'singleton'",
-    [rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds, blacklistedIps]
+    "UPDATE Setting SET rewardedDelaySeconds = ?, rewardedScrollPercent = ?, rewardedRepeatEnabled = ?, rewardedRepeatSeconds = ?, blacklistedIps = ?, adFallbackUrl = ? WHERE id = 'singleton'",
+    [rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds, blacklistedIps, adFallbackUrl || null]
   );
   res.json({ ok: true });
 });

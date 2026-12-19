@@ -8,6 +8,7 @@ const rewardedRepeatEnabled = ref(false);
 const rewardedRepeatSeconds = ref(30);
 const blacklistedIpList = ref([]);
 const ipInput = ref("");
+const adFallbackUrl = ref("");
 const loading = ref(true);
 const saving = ref(false);
 const error = ref("");
@@ -26,6 +27,7 @@ onMounted(async () => {
     .split(/[\n,]/)
     .map((s) => s.trim())
     .filter(Boolean);
+  adFallbackUrl.value = data.adFallbackUrl || "";
   loading.value = false;
 });
 
@@ -61,6 +63,7 @@ async function handleSave() {
       rewardedRepeatEnabled: !!rewardedRepeatEnabled.value,
       rewardedRepeatSeconds: Number(rewardedRepeatSeconds.value),
       blacklistedIps: blacklistedIpList.value.join("\n"),
+      adFallbackUrl: adFallbackUrl.value.trim(),
     });
     saved.value = true;
   } catch (e) {
@@ -142,6 +145,20 @@ async function handleClearReports() {
             Once the rewarded overlay is dismissed, it will reappear (with a random active ad) after this many seconds.
           </p>
         </div>
+      </div>
+
+      <div class="flex flex-col gap-1 border-t border-slate-100 pt-4">
+        <label class="text-xs font-medium text-slate-600">Ad fallback URL</label>
+        <input
+          type="url"
+          placeholder="https://example.com/fallback"
+          class="border border-slate-300 rounded-md px-2 py-1.5 text-sm"
+          v-model="adFallbackUrl"
+        />
+        <p class="text-[11px] text-slate-400">
+          Before redirecting to a partner link, the site checks whether it's reachable. If it isn't (dead domain, blocked,
+          timed out), the visitor is sent here instead. Leave empty to just show the partner link either way.
+        </p>
       </div>
 
       <div class="flex flex-col gap-1 border-t border-slate-100 pt-4">

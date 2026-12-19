@@ -2,10 +2,25 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { defaultLocale, getDictionary, isLocale } from "../i18n";
-import { getAdById, trackClick } from "../lib/api";
+import { getAdById, getSettings, trackClick } from "../lib/api";
 import { trackAdClick, trackPageView } from "../lib/fbPixel";
 
 const REDIRECT_DELAY_MS = 2000;
+
+// How long to wait for the partner URL to respond before treating it as
+// unreachable. Cross-origin responses are opaque (mode: "no-cors"), so this
+// can't tell a real 200 from a soft 404 — it only catches links that fail
+// outright: dead domains, connection refused, timeouts, DNS/SSL errors.
+const REACHABILITY_TIMEOUT_MS = 3000;
+
+async function isReachable(url) {
+  try {
+    await fetch(url, { mode: "no-cors", signal: AbortSignal.timeout(REACHABILITY_TIMEOUT_MS) });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 // User agents of the built-in browsers in the Facebook, Messenger and Instagram apps.
 const IN_APP_RE = /FBAN|FBAV|FB_IAB|FBIOS|FB4A|FBSV|Messenger|Instagram/i;
@@ -87,9 +102,21 @@ onMounted(async () => {
   if (env.value.startsWith("in_app")) {
     openInBrowser();
   } else {
-    redirectTimer = setTimeout(() => window.location.replace(data.partnerUrl), REDIRECT_DELAY_MS);
+    redirectTimer = setTimeout(async () => {
+      const target = (await isReachable(data.partnerUrl)) ? data.partnerUrl : await resolveFallbackUrl();
+      window.location.replace(target);
+    }, REDIRECT_DELAY_MS);
   }
 });
+
+async function resolveFallbackUrl() {
+  try {
+    const settings = await getSettings();
+    return settings?.adFallbackUrl || homeHref;
+  } catch {
+    return homeHref;
+  }
+}
 
 onUnmounted(() => {
   if (redirectTimer) clearTimeout(redirectTimer);
