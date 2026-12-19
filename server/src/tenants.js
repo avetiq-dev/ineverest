@@ -9,9 +9,9 @@ export const tenants = {
     hostnames: ["ineverest.net", "www.ineverest.net"],
     dbName: process.env.MAIN_MYSQL_DATABASE || "ineverest",
     locales: [
-      "hy", "ru", "en", "uz", "uk", "ky", "tg", "az", "ro", "be", "tr", "es", "pt",
+      "ru", "en", "uz", "uk", "ky", "tg", "az", "ro", "be", "tr", "es", "pt",
       "id", "bn", "th", "km", "si", "ur", "ms", "tl", "ko", "ja", "vi", "fr",
-      "ne", "ar", "zh",
+      "ne", "ar", "zh", "hy",
     ],
     defaultLocale: "ru",
     siteUrl: "https://ineverest.net",

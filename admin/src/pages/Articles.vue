@@ -5,7 +5,7 @@ import { adminHref } from "../lib/url.js";
 import { authState } from "../lib/auth.js";
 import { parseJson } from "../lib/content.js";
 
-const locale = authState.locales[0];
+const locale = "en";
 const articles = ref([]);
 const categories = ref([]);
 
@@ -25,6 +25,21 @@ onMounted(load);
 
 function content(a) {
   return parseJson(a.content, {});
+}
+
+function titleOf(a) {
+  const c = content(a);
+  if (c[locale]?.title) return c[locale].title;
+  const fallback = Object.values(c).find((v) => v?.title);
+  return fallback?.title ?? "";
+}
+
+function categoryNameOf(a) {
+  const translations = categoryById.value[a.categoryId];
+  if (!translations) return "";
+  if (translations[locale]?.name) return translations[locale].name;
+  const fallback = Object.values(translations).find((v) => v?.name);
+  return fallback?.name ?? "";
 }
 
 async function handleDelete(id) {
@@ -53,9 +68,9 @@ async function handleDelete(id) {
         class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 p-4"
       >
         <div class="min-w-0">
-          <p class="font-semibold text-slate-800 break-words">{{ content(a)[locale]?.title }}</p>
+          <p class="font-semibold text-slate-800 break-words">{{ titleOf(a) }}</p>
           <p class="text-xs text-slate-500 break-all">
-            /{{ a.slug }} · {{ categoryById[a.categoryId]?.[locale]?.name }} ·
+            /{{ a.slug }} · {{ categoryNameOf(a) }} ·
             <span v-if="a.published" class="text-green-600">Published</span>
             <span v-else class="text-slate-400">Draft</span>
           </p>
