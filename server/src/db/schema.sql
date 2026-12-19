@@ -25,7 +25,6 @@ CREATE TABLE IF NOT EXISTS `Ad` (
   `id` VARCHAR(64) PRIMARY KEY,
   `imageUrl` VARCHAR(512) NOT NULL,
   `partnerUrl` VARCHAR(1024) NOT NULL,
-  `backupUrl` VARCHAR(1024) DEFAULT NULL,
   `placement` VARCHAR(32) NOT NULL DEFAULT 'in_content',
   `aspectRatio` VARCHAR(32) NOT NULL DEFAULT 'banner_wide',
   `category` VARCHAR(32) NOT NULL DEFAULT 'casino',
@@ -79,8 +78,7 @@ CREATE TABLE IF NOT EXISTS `Setting` (
   `rewardedScrollPercent` INT NOT NULL DEFAULT 50,
   `rewardedRepeatEnabled` BOOLEAN NOT NULL DEFAULT FALSE,
   `rewardedRepeatSeconds` INT NOT NULL DEFAULT 30,
-  `blacklistedIps` TEXT,
-  `defaultBackupUrl` VARCHAR(1024) DEFAULT NULL
+  `blacklistedIps` TEXT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 INSERT IGNORE INTO `Setting` (`id`, `rewardedDelaySeconds`, `rewardedScrollPercent`, `rewardedRepeatEnabled`, `rewardedRepeatSeconds`)

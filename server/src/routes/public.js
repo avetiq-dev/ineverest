@@ -172,11 +172,26 @@ publicRouter.get("/ads/:id", async (req, res) => {
   res.json(applyLocaleOverride(rows[0], req.query.locale));
 });
 
+// Other active ads for the same placement/aspectRatio (typically the same
+// campaign targeted at other languages) - used by the bridge page to retry a
+// different language's partner link when the chosen one turns out to be
+// unreachable for the visitor (e.g. blocked by their ISP).
+publicRouter.get("/ads/:id/alternates", async (req, res) => {
+  const [adRows] = await req.db.query("SELECT placement, aspectRatio FROM Ad WHERE id = ? LIMIT 1", [req.params.id]);
+  const ad = adRows[0];
+  if (!ad) return res.json([]);
+  const [rows] = await req.db.query(
+    "SELECT * FROM Ad WHERE placement = ? AND aspectRatio = ? AND active = 1 AND id != ? ORDER BY RAND()",
+    [ad.placement, ad.aspectRatio, req.params.id]
+  );
+  res.json(rows.map((r) => applyLocaleOverride(r, req.query.locale)));
+});
+
 // --- Settings (public read, used by the overlay ad manager) ------------
 
 publicRouter.get("/settings", async (req, res) => {
   const [rows] = await req.db.query(
-    "SELECT rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds, defaultBackupUrl FROM Setting WHERE id = 'singleton' LIMIT 1"
+    "SELECT rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds FROM Setting WHERE id = 'singleton' LIMIT 1"
   );
   res.json(
     rows[0] ?? {
@@ -184,7 +199,6 @@ publicRouter.get("/settings", async (req, res) => {
       rewardedScrollPercent: 50,
       rewardedRepeatEnabled: false,
       rewardedRepeatSeconds: 30,
-      defaultBackupUrl: null,
     }
   );
 });

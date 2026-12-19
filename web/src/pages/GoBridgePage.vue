@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { defaultLocale, getDictionary, isLocale } from "../i18n";
-import { getAdById, getSettings, trackClick } from "../lib/api";
+import { getAdAlternates, getAdById, trackClick } from "../lib/api";
 import { trackAdClick, trackPageView } from "../lib/fbPixel";
 
 const REDIRECT_DELAY_MS = 2000;
@@ -103,25 +103,26 @@ onMounted(async () => {
     openInBrowser();
   } else {
     redirectTimer = setTimeout(async () => {
-      const target = (await isReachable(data.partnerUrl)) ? data.partnerUrl : await resolveBackupUrl(data);
-      window.location.replace(target);
+      window.location.replace(await resolveWorkingUrl(data));
     }, REDIRECT_DELAY_MS);
   }
 });
 
-// If the partner link didn't respond (e.g. blocked in the visitor's country),
-// fall back first to the ad's own backup link (set per-ad in admin, since
-// different campaigns need different backups), then to the site-wide default
-// backup URL (Settings page), so admins don't have to set one per ad. If
-// neither is set/safe, stay on the partner URL anyway — a dead link is still
-// better than a silent no-op.
-async function resolveBackupUrl(data) {
-  if (data.backupUrl && isSafeUrl(data.backupUrl)) return data.backupUrl;
+// If the partner link didn't respond (e.g. blocked by the visitor's ISP),
+// try other active ads in the same placement/slot - these are usually the
+// same campaign targeted at other languages, so a different language's link
+// often still works for the same visitor. Falls back to the original partner
+// URL if none of the alternates work either - a dead link is still better
+// than a silent no-op.
+async function resolveWorkingUrl(data) {
+  if (await isReachable(data.partnerUrl)) return data.partnerUrl;
   try {
-    const settings = await getSettings();
-    if (settings?.defaultBackupUrl && isSafeUrl(settings.defaultBackupUrl)) return settings.defaultBackupUrl;
+    const alternates = await getAdAlternates(data.id, locale);
+    for (const alt of alternates) {
+      if (isSafeUrl(alt.partnerUrl) && (await isReachable(alt.partnerUrl))) return alt.partnerUrl;
+    }
   } catch {
-    // ignore, fall through to partnerUrl
+    // ignore, fall through to the original partner URL
   }
   return data.partnerUrl;
 }

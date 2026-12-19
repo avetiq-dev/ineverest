@@ -39,6 +39,11 @@ export function getAdById(id, locale) {
   return request(`/ads/${encodeURIComponent(id)}${params}`);
 }
 
+export function getAdAlternates(id, locale) {
+  const params = locale ? `?locale=${encodeURIComponent(locale)}` : "";
+  return request(`/ads/${encodeURIComponent(id)}/alternates${params}`);
+}
+
 export function getSettings() {
   return request("/settings");
 }

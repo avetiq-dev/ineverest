@@ -104,7 +104,6 @@ function overrideCount(ad) {
 const ads = ref([]);
 const imageUrl = ref("");
 const partnerUrl = ref("");
-const backupUrl = ref("");
 const placementValue = ref(PLACEMENTS[0].value);
 const categoryValue = ref(CATEGORIES[0].value);
 const adLocaleValue = ref("");
@@ -118,7 +117,6 @@ const overrideUploading = ref(false);
 const editingId = ref(null);
 const editImageUrl = ref("");
 const editPartnerUrl = ref("");
-const editBackupUrl = ref("");
 const editCategory = ref(CATEGORIES[0].value);
 const editAdLocale = ref("");
 const editUploading = ref(false);
@@ -147,7 +145,6 @@ async function handleCreate() {
     await api.createAd({
       imageUrl: imageUrl.value,
       partnerUrl: partnerUrl.value,
-      backupUrl: backupUrl.value || null,
       placement: selected.value.dbPlacement,
       aspectRatio: selected.value.ratio,
       category: categoryValue.value,
@@ -157,7 +154,6 @@ async function handleCreate() {
     });
     imageUrl.value = "";
     partnerUrl.value = "";
-    backupUrl.value = "";
     adLocaleValue.value = "";
     translationsValue.value = {};
     showOverrides.value = false;
@@ -208,7 +204,6 @@ function startEdit(ad) {
   editingId.value = ad.id;
   editImageUrl.value = ad.imageUrl;
   editPartnerUrl.value = ad.partnerUrl;
-  editBackupUrl.value = ad.backupUrl || "";
   editCategory.value = ad.category || CATEGORIES[0].value;
   editAdLocale.value = ad.locale || "";
   const translations = {};
@@ -273,7 +268,6 @@ async function handleSaveEdit(ad) {
       ...ad,
       imageUrl: editImageUrl.value,
       partnerUrl: editPartnerUrl.value,
-      backupUrl: editBackupUrl.value || null,
       category: editCategory.value,
       locale: editAdLocale.value || null,
       translations: buildTranslationsPayload(editTranslations.value),
@@ -328,17 +322,6 @@ function groupFor(p) {
             placeholder="https://partner-site.com"
             required
           />
-        </div>
-        <div class="flex flex-col gap-1">
-          <label class="text-xs font-medium text-slate-600">Backup URL (optional)</label>
-          <input
-            class="border border-slate-300 rounded-md px-2 py-1.5 text-sm"
-            v-model="backupUrl"
-            placeholder="https://backup-site.com"
-          />
-          <p class="text-[11px] text-slate-400">
-            Used if the partner URL doesn't load for a visitor (e.g. blocked in their country) — checked right before redirecting.
-          </p>
         </div>
         <div class="flex flex-col gap-1">
           <label class="text-xs font-medium text-slate-600">Category</label>
@@ -474,14 +457,6 @@ function groupFor(p) {
               />
             </div>
             <div class="flex flex-col gap-1">
-              <label class="text-xs font-medium text-slate-600">Backup URL (optional)</label>
-              <input
-                class="border border-slate-300 rounded-md px-2 py-1.5 text-sm"
-                v-model="editBackupUrl"
-                placeholder="https://backup-site.com"
-              />
-            </div>
-            <div class="flex flex-col gap-1">
               <label class="text-xs font-medium text-slate-600">Category</label>
               <select class="border border-slate-300 rounded-md px-2 py-1.5 text-sm" v-model="editCategory">
                 <option v-for="c in CATEGORIES" :key="c.value" :value="c.value">{{ c.label }}</option>
@@ -579,12 +554,6 @@ function groupFor(p) {
                   class="text-xs font-semibold px-2 py-0.5 rounded-full bg-sky-100 text-sky-700"
                 >
                   {{ overrideCount(ad) }} lang override{{ overrideCount(ad) > 1 ? "s" : "" }}
-                </span>
-                <span
-                  v-if="ad.backupUrl"
-                  class="text-xs font-semibold px-2 py-0.5 rounded-full bg-violet-100 text-violet-700"
-                >
-                  Has backup
                 </span>
                 <span
                   v-if="ad.category && ad.category !== 'casino'"
