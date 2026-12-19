@@ -33,7 +33,7 @@ publicRouter.get("/categories", async (req, res) => {
     rows.map((r) => ({
       id: r.id,
       slug: r.slug,
-      name: r.translations[locale]?.name ?? r.translations[req.tenant.defaultLocale]?.name ?? r.slug,
+      name: r.translations[locale]?.name ?? r.translations.en?.name ?? r.translations[req.tenant.defaultLocale]?.name ?? r.slug,
     }))
   );
 });
@@ -42,12 +42,12 @@ publicRouter.get("/categories", async (req, res) => {
 
 // Admin pre-fills every tenant locale with an (initially empty) content
 // object, so a missing translation isn't an absent key — it's a `title: ""`.
-// Fall back through locale -> tenant default -> English -> any locale that
+// Fall back through locale -> English -> tenant default -> any locale that
 // actually has content, so untranslated articles still render instead of
 // showing a blank page.
 function pickLocaleContent(content, locale, defaultLocale) {
   const hasTitle = (l) => content[l]?.title?.trim();
-  const candidates = [locale, defaultLocale, "en", ...Object.keys(content).filter((k) => k !== "images")];
+  const candidates = [locale, "en", defaultLocale, ...Object.keys(content).filter((k) => k !== "images")];
   const found = candidates.find(hasTitle);
   return found ? content[found] : content[defaultLocale] ?? {};
 }
@@ -103,7 +103,10 @@ publicRouter.get("/articles/:slug", async (req, res) => {
     items: loc.items ?? [],
     showImages: !!row.showImages,
     images: row.showImages ? content.images ?? null : null,
-    category: { slug: row.categorySlug, name: row.categoryTranslations[locale]?.name ?? row.categoryTranslations[defaultLocale]?.name },
+    category: {
+      slug: row.categorySlug,
+      name: row.categoryTranslations[locale]?.name ?? row.categoryTranslations.en?.name ?? row.categoryTranslations[defaultLocale]?.name,
+    },
     createdAt: row.createdAt,
   });
 });

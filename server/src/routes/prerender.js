@@ -266,7 +266,7 @@ prerenderRouter.get("/prerender/*", async (req, res) => {
   const rest = (req.params[0] || "").split("/").filter(Boolean);
   const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
   const locale = detectLocaleFromIp(ip, locales, "en");
-  const strings = SEO_STRINGS[locale] ?? SEO_STRINGS[defaultLocale];
+  const strings = SEO_STRINGS[locale] ?? SEO_STRINGS.en ?? SEO_STRINGS[defaultLocale];
   const head = (opts) => renderHead({ siteUrl, locale, ...opts });
 
   try {

@@ -4,7 +4,7 @@ import { activeLocale, defaultLocale, privacyContent, t } from "../i18n";
 import { useSeoMeta } from "../lib/seo";
 
 const locale = activeLocale;
-const content = computed(() => privacyContent[locale.value] ?? privacyContent[defaultLocale]);
+const content = computed(() => privacyContent[locale.value] ?? privacyContent.en ?? privacyContent[defaultLocale]);
 
 useSeoMeta({
   title: () => content.value.title,

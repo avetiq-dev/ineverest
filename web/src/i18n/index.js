@@ -9,12 +9,20 @@ export let siteUrl = "https://ineverest.net";
 
 const SAVED_LOCALE_KEY = "locale";
 
+// Sentinel for "follow IP auto-detection" — the default mode, and the only
+// one LanguageSwitcher highlights when the visitor has never made an
+// explicit choice (i.e. nothing saved under SAVED_LOCALE_KEY).
+export const AUTO_LOCALE = "auto";
+
 // URLs carry no locale segment (e.g. /article/foo, not /ru/article/foo) —
 // the active locale is auto-detected server-side from the visitor's IP (see
 // /api/site-config's `detectedLocale`, computed in server/src/lib/countryLocale.js)
 // unless the visitor has explicitly picked one via LanguageSwitcher, in which
-// case that choice is persisted here and always wins.
+// case that choice is persisted here and always wins until they pick "Auto" again.
 export const activeLocale = ref(defaultLocale);
+// Last IP-detected locale, kept around so switching back to "Auto" doesn't
+// require a round-trip to /api/site-config.
+export const detectedLocale = ref(defaultLocale);
 
 export async function loadSiteConfig() {
   try {
@@ -27,8 +35,9 @@ export async function loadSiteConfig() {
     }
     if (data.defaultLocale) defaultLocale = data.defaultLocale;
     if (data.siteUrl) siteUrl = data.siteUrl;
+    detectedLocale.value = isLocale(data.detectedLocale) ? data.detectedLocale : defaultLocale;
     const saved = getSavedLocale();
-    activeLocale.value = saved || (isLocale(data.detectedLocale) ? data.detectedLocale : defaultLocale);
+    activeLocale.value = saved || detectedLocale.value;
   } catch {
     activeLocale.value = getSavedLocale() || defaultLocale;
   }
@@ -55,12 +64,34 @@ export function saveLocale(locale) {
   }
 }
 
+export function clearSavedLocale() {
+  try {
+    localStorage.removeItem(SAVED_LOCALE_KEY);
+  } catch {
+    // ignore (e.g. private browsing storage restrictions)
+  }
+}
+
 export function getPreferredLocale() {
   return getSavedLocale() || defaultLocale;
 }
 
-// Explicit user choice (LanguageSwitcher) — persists and takes effect immediately.
+// True when the visitor hasn't overridden auto-detection — i.e. "Auto" is
+// the active choice in LanguageSwitcher, even though activeLocale itself
+// always holds a concrete locale code.
+export function isAutoLocale() {
+  return !getSavedLocale();
+}
+
+// Explicit user choice (LanguageSwitcher). Passing AUTO_LOCALE clears the
+// override and reverts to IP auto-detection; any other value persists and
+// takes effect immediately.
 export function setLocale(locale) {
+  if (locale === AUTO_LOCALE) {
+    clearSavedLocale();
+    activeLocale.value = detectedLocale.value;
+    return;
+  }
   if (!isLocale(locale)) return;
   saveLocale(locale);
   activeLocale.value = locale;
@@ -1224,11 +1255,13 @@ const dictionaries = {
 };
 
 export function t(locale, key) {
-  return dictionaries[locale]?.[key] ?? dictionaries[defaultLocale][key] ?? key;
+  return (
+    dictionaries[locale]?.[key] ?? dictionaries.en?.[key] ?? dictionaries[defaultLocale][key] ?? key
+  );
 }
 
 export function getDictionary(locale) {
-  return dictionaries[locale] ?? dictionaries[defaultLocale];
+  return dictionaries[locale] ?? dictionaries.en ?? dictionaries[defaultLocale];
 }
 
 export const privacyContent = {
