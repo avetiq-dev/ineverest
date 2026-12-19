@@ -1,7 +1,9 @@
 import { Router } from "express";
 import { createId } from "@paralleldrive/cuid2";
+import geoip from "geoip-lite";
 import { extractIp, isBlacklistedIp, parseRequestMeta } from "../lib/geo.js";
 import { nowYerevanSql } from "../lib/time.js";
+import { detectLocaleFromIp } from "../lib/countryLocale.js";
 
 export const publicRouter = Router();
 
@@ -12,10 +14,13 @@ function resolveLocale(req, q) {
 // --- Site config (locales, default locale, site URL for the current host) --
 
 publicRouter.get("/site-config", (req, res) => {
+  const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
+  const detectedLocale = detectLocaleFromIp(ip, req.tenant.locales, "en");
   res.json({
     locales: req.tenant.locales,
     defaultLocale: req.tenant.defaultLocale,
     siteUrl: req.tenant.siteUrl,
+    detectedLocale,
   });
 });
 
@@ -35,9 +40,21 @@ publicRouter.get("/categories", async (req, res) => {
 
 // --- Articles -----------------------------------------------------------
 
+// Admin pre-fills every tenant locale with an (initially empty) content
+// object, so a missing translation isn't an absent key — it's a `title: ""`.
+// Fall back through locale -> tenant default -> English -> any locale that
+// actually has content, so untranslated articles still render instead of
+// showing a blank page.
+function pickLocaleContent(content, locale, defaultLocale) {
+  const hasTitle = (l) => content[l]?.title?.trim();
+  const candidates = [locale, defaultLocale, "en", ...Object.keys(content).filter((k) => k !== "images")];
+  const found = candidates.find(hasTitle);
+  return found ? content[found] : content[defaultLocale] ?? {};
+}
+
 function toArticleSummary(row, locale, defaultLocale) {
   const content = row.content;
-  const loc = content[locale] ?? content[defaultLocale];
+  const loc = pickLocaleContent(content, locale, defaultLocale);
   return {
     id: row.id,
     slug: row.slug,
@@ -76,7 +93,7 @@ publicRouter.get("/articles/:slug", async (req, res) => {
   if (!row) return res.status(404).json({ error: "Not found" });
   const content = row.content;
   const defaultLocale = req.tenant.defaultLocale;
-  const loc = content[locale] ?? content[defaultLocale];
+  const loc = pickLocaleContent(content, locale, defaultLocale);
   res.json({
     id: row.id,
     slug: row.slug,
@@ -113,7 +130,16 @@ publicRouter.get("/ads", async (req, res) => {
     sql += " AND aspectRatio = ?";
     params.push(aspectRatio);
   }
-  sql += " ORDER BY RAND() LIMIT 1";
+
+  // Prefer an ad targeted at the visitor's country; fall back to
+  // country-agnostic (country IS NULL) rows for the same placement.
+  const country = geoip.lookup(ip)?.country;
+  if (country) {
+    const [targeted] = await req.db.query(`${sql} AND country = ? ORDER BY RAND() LIMIT 1`, [...params, country]);
+    if (targeted[0]) return res.json(targeted[0]);
+  }
+
+  sql += " AND country IS NULL ORDER BY RAND() LIMIT 1";
   const [rows] = await req.db.query(sql, params);
   res.json(rows[0] ?? null);
 });

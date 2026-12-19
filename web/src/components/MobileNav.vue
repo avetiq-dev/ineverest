@@ -27,11 +27,11 @@ const open = ref(false);
       class="absolute left-0 right-0 top-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 shadow-md"
     >
       <nav class="flex flex-col p-4 gap-3 text-sm font-medium text-slate-700 dark:text-slate-300">
-        <a :href="`/${locale}`">{{ t(locale, "nav_home") }}</a>
-        <a v-for="c in categories" :key="c.slug" :href="`/${locale}/category/${c.slug}`">
+        <a href="/">{{ t(locale, "nav_home") }}</a>
+        <a v-for="c in categories" :key="c.slug" :href="`/category/${c.slug}`">
           {{ c.name }}
         </a>
-        <a :href="`/${locale}/privacy`">{{ t(locale, "nav_privacy") }}</a>
+        <a href="/privacy">{{ t(locale, "nav_privacy") }}</a>
       </nav>
     </div>
   </div>

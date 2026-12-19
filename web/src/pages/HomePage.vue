@@ -1,14 +1,12 @@
 <script setup>
-import { computed, ref, watch } from "vue";
-import { useRoute } from "vue-router";
-import { t } from "../i18n";
+import { ref, watch } from "vue";
+import { activeLocale, t } from "../i18n";
 import { getArticles, getCategories } from "../lib/api";
 import ArticleCard from "../components/ArticleCard.vue";
 import AdSlot from "../components/AdSlot.vue";
 import { useSeoMeta, SITE_URL } from "../lib/seo";
 
-const route = useRoute();
-const locale = computed(() => route.params.locale);
+const locale = activeLocale;
 const articles = ref(null);
 const categoriesById = ref({});
 
@@ -20,7 +18,7 @@ useSeoMeta({
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: t(locale.value, "siteName"),
-    url: `${SITE_URL}/${locale.value}`,
+    url: SITE_URL,
   }),
 });
 

@@ -41,7 +41,7 @@ const pixelId = import.meta.env.VITE_FB_PIXEL_ID || undefined;
 
 const rawLang = Array.isArray(route.query.lang) ? route.query.lang[0] : route.query.lang;
 const locale = isLocale(rawLang) ? rawLang : defaultLocale;
-const homeHref = `/${locale}`;
+const homeHref = "/";
 const labels = getDictionary(locale);
 
 const notFound = ref(false);

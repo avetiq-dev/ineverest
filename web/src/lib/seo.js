@@ -1,6 +1,5 @@
 import { unref, watchEffect } from "vue";
-import { useRoute } from "vue-router";
-import { locales, siteUrl as SITE_URL } from "../i18n";
+import { activeLocale, siteUrl as SITE_URL } from "../i18n";
 
 export { SITE_URL };
 export const SITE_NAME = "InEverest";
@@ -42,10 +41,6 @@ function upsertLink(rel, href, extraAttrs = {}) {
   return el;
 }
 
-function clearAlternates() {
-  document.head.querySelectorAll('link[rel="alternate"][data-seo]').forEach((el) => el.remove());
-}
-
 function upsertJsonLd(data) {
   let el = document.head.querySelector('script[type="application/ld+json"][data-seo]');
   if (!data) {
@@ -67,10 +62,8 @@ function upsertJsonLd(data) {
  * functions for each option so callers can pass `computed()` results.
  */
 export function useSeoMeta(options) {
-  const route = useRoute();
-
   watchEffect(() => {
-    const locale = route.params.locale;
+    const locale = activeLocale.value;
     const title = unref(typeof options.title === "function" ? options.title() : options.title);
     const description = unref(
       typeof options.description === "function" ? options.description() : options.description
@@ -93,7 +86,7 @@ export function useSeoMeta(options) {
     upsertMeta("property", "og:description", description);
     const absoluteImage = image ? (image.startsWith("http") ? image : `${SITE_URL}${image}`) : null;
 
-    upsertMeta("property", "og:url", `${SITE_URL}/${locale}${path}`);
+    upsertMeta("property", "og:url", `${SITE_URL}${path}`);
     if (absoluteImage) upsertMeta("property", "og:image", absoluteImage);
     else removeMeta("property", "og:image");
 
@@ -103,15 +96,7 @@ export function useSeoMeta(options) {
     if (absoluteImage) upsertMeta("name", "twitter:image", absoluteImage);
     else removeMeta("name", "twitter:image");
 
-    upsertLink("canonical", `${SITE_URL}/${locale}${path}`);
-
-    clearAlternates();
-    locales.forEach((l) => {
-      const el = upsertLink("alternate", `${SITE_URL}/${l}${path}`, { hreflang: l });
-      el.setAttribute("data-seo", "true");
-    });
-    const defaultEl = upsertLink("alternate", `${SITE_URL}/${locale}${path}`, { hreflang: "x-default" });
-    defaultEl.setAttribute("data-seo", "true");
+    upsertLink("canonical", `${SITE_URL}${path}`);
 
     upsertJsonLd(jsonLd);
   });

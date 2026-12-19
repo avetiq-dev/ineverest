@@ -1,14 +1,14 @@
 <script setup>
 import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { t } from "../i18n";
+import { activeLocale, t } from "../i18n";
 import { getArticles, getCategories } from "../lib/api";
 import ArticleCard from "../components/ArticleCard.vue";
 import AdSlot from "../components/AdSlot.vue";
 import { useSeoMeta } from "../lib/seo";
 
 const route = useRoute();
-const locale = computed(() => route.params.locale);
+const locale = activeLocale;
 const slug = computed(() => route.params.slug);
 const articles = ref(null);
 const categoryName = ref("");

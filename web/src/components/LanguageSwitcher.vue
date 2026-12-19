@@ -1,7 +1,6 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from "vue";
-import { useRoute } from "vue-router";
-import { locales } from "../i18n";
+import { locales, setLocale } from "../i18n";
 
 defineProps({
   locale: { type: String, required: true },
@@ -10,14 +9,11 @@ defineProps({
 const labels = { hy: "ՀԱՅ", ru: "РУС", en: "ENG" };
 const flags = { hy: "🇦🇲", ru: "🇷🇺", en: "🇬🇧" };
 
-const route = useRoute();
 const open = ref(false);
 const root = ref(null);
 
 function switchTo(next) {
-  const localePattern = new RegExp(`^/(${locales.join("|")})`);
-  const rest = route.path.replace(localePattern, "") || "/";
-  window.location.href = `/${next}${rest === "/" ? "" : rest}`;
+  setLocale(next);
 }
 
 function toggle() {

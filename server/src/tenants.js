@@ -8,7 +8,11 @@ export const tenants = {
     label: "Main (ineverest.net)",
     hostnames: ["ineverest.net", "www.ineverest.net"],
     dbName: process.env.MAIN_MYSQL_DATABASE || "ineverest",
-    locales: ["ru", "en"],
+    locales: [
+      "ru", "en", "uz", "uk", "ky", "tg", "az", "ro", "be", "tr", "es", "pt",
+      "id", "bn", "th", "km", "si", "ur", "ms", "tl", "ko", "ja", "vi", "fr",
+      "ne", "ar", "zh",
+    ],
     defaultLocale: "ru",
     siteUrl: "https://ineverest.net",
     uploadsSubdir: "main",

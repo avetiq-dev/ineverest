@@ -1,14 +1,14 @@
 <script setup>
 import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { t } from "../i18n";
+import { activeLocale, t } from "../i18n";
 import { getArticle } from "../lib/api";
 import AdSlot from "../components/AdSlot.vue";
 import ArticleImage from "../components/ArticleImage.vue";
 import { useSeoMeta, SITE_URL, truncate } from "../lib/seo";
 
 const route = useRoute();
-const locale = computed(() => route.params.locale);
+const locale = activeLocale;
 const slug = computed(() => route.params.slug);
 const article = ref(null);
 const notFound = ref(false);
@@ -46,7 +46,7 @@ useSeoMeta({
               ? [`${SITE_URL}${article.value.images.cover}`]
               : undefined,
           datePublished: article.value.createdAt,
-          mainEntityOfPage: `${SITE_URL}/${locale.value}/article/${slug.value}`,
+          mainEntityOfPage: `${SITE_URL}/article/${slug.value}`,
           author: { "@type": "Organization", name: "InEverest" },
           publisher: { "@type": "Organization", name: "InEverest" },
         }
@@ -58,7 +58,7 @@ useSeoMeta({
   <p v-if="notFound" class="text-center text-slate-500 dark:text-slate-400 py-20">{{ t(locale, "no_articles") }}</p>
   <article v-else-if="article" class="max-w-3xl mx-auto">
     <a
-      :href="`/${locale}/category/${article.category.slug}`"
+      :href="`/category/${article.category.slug}`"
       class="text-xs font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-400"
     >
       {{ article.category.name }}
@@ -117,7 +117,7 @@ useSeoMeta({
     </div>
 
     <div class="mt-8">
-      <a :href="`/${locale}`" class="text-indigo-600 dark:text-indigo-400 font-medium hover:underline">
+      <a href="/" class="text-indigo-600 dark:text-indigo-400 font-medium hover:underline">
         &larr; {{ t(locale, "back_home") }}
       </a>
     </div>

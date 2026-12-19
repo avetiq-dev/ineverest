@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS `Ad` (
   `placement` VARCHAR(32) NOT NULL DEFAULT 'in_content',
   `aspectRatio` VARCHAR(32) NOT NULL DEFAULT 'banner_wide',
   `category` VARCHAR(32) NOT NULL DEFAULT 'casino',
+  `country` CHAR(2) DEFAULT NULL,
   `active` BOOLEAN NOT NULL DEFAULT TRUE,
   `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX `idx_ad_placement` (`placement`, `aspectRatio`, `active`)

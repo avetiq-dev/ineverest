@@ -1,7 +1,7 @@
 <script setup>
-import { computed, onMounted, ref, watch } from "vue";
+import { onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { saveLocale, t } from "../i18n";
+import { activeLocale, t } from "../i18n";
 import { getAd, trackVisit } from "../lib/api";
 import { useSettings } from "../lib/useSettings";
 import { trackPageView } from "../lib/fbPixel";
@@ -12,7 +12,7 @@ import FixedAdSlot from "../components/ads/FixedAdSlot.vue";
 import OverlayAdManager from "../components/ads/OverlayAdManager.vue";
 
 const route = useRoute();
-const locale = computed(() => route.params.locale);
+const locale = activeLocale;
 
 const settings = useSettings();
 const pixelId = import.meta.env.VITE_FB_PIXEL_ID || undefined;
@@ -50,8 +50,6 @@ async function refreshRewarded() {
 }
 
 onMounted(loadAds);
-
-watch(locale, (l) => saveLocale(l), { immediate: true });
 
 watch(
   () => route.fullPath,

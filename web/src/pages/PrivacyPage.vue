@@ -1,12 +1,10 @@
 <script setup>
 import { computed } from "vue";
-import { useRoute } from "vue-router";
-import { privacyContent, t } from "../i18n";
+import { activeLocale, defaultLocale, privacyContent, t } from "../i18n";
 import { useSeoMeta } from "../lib/seo";
 
-const route = useRoute();
-const locale = computed(() => route.params.locale);
-const content = computed(() => privacyContent[locale.value] ?? privacyContent.hy);
+const locale = activeLocale;
+const content = computed(() => privacyContent[locale.value] ?? privacyContent[defaultLocale]);
 
 useSeoMeta({
   title: () => content.value.title,

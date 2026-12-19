@@ -45,14 +45,14 @@ onUnmounted(() => window.removeEventListener("top-anchor-dismissed", handleDismi
     <div class="h-[3px] bg-gradient-to-r from-indigo-600 via-violet-500 to-indigo-600" />
     <div class="max-w-6xl mx-auto px-4">
       <div class="flex items-center justify-between h-16 md:h-20 gap-4">
-        <a :href="`/${locale}`" class="flex items-center shrink-0">
+        <a href="/" class="flex items-center shrink-0">
           <img src="/logo.png" :alt="t(locale, 'siteName')" class="h-9 md:h-8 w-auto dark:hidden" />
           <img src="/logo-dark.png" :alt="t(locale, 'siteName')" class="h-9 md:h-8 w-auto hidden dark:block" />
         </a>
 
         <nav class="hidden md:flex items-center gap-1 text-sm font-semibold text-slate-600 dark:text-slate-300">
           <a
-            :href="`/${locale}`"
+            href="/"
             class="px-3 py-2 rounded-md hover:text-indigo-700 hover:bg-indigo-50 dark:hover:text-indigo-400 dark:hover:bg-slate-800 transition-colors"
           >
             {{ t(locale, "nav_home") }}
@@ -60,7 +60,7 @@ onUnmounted(() => window.removeEventListener("top-anchor-dismissed", handleDismi
           <a
             v-for="c in navCategories"
             :key="c.slug"
-            :href="`/${locale}/category/${c.slug}`"
+            :href="`/category/${c.slug}`"
             class="px-3 py-2 rounded-md hover:text-indigo-700 hover:bg-indigo-50 dark:hover:text-indigo-400 dark:hover:bg-slate-800 transition-colors"
           >
             {{ c.name }}

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from "vue";
 import { api } from "../lib/api.js";
+import { COUNTRIES } from "../lib/content.js";
 
 const PLACEMENTS = [
   {
@@ -82,6 +83,7 @@ const imageUrl = ref("");
 const partnerUrl = ref("");
 const placementValue = ref(PLACEMENTS[0].value);
 const categoryValue = ref(CATEGORIES[0].value);
+const countryValue = ref("");
 const error = ref("");
 const uploading = ref(false);
 
@@ -89,6 +91,7 @@ const editingId = ref(null);
 const editImageUrl = ref("");
 const editPartnerUrl = ref("");
 const editCategory = ref(CATEGORIES[0].value);
+const editCountry = ref("");
 const editUploading = ref(false);
 const editError = ref("");
 const editSaving = ref(false);
@@ -114,10 +117,12 @@ async function handleCreate() {
       placement: selected.value.dbPlacement,
       aspectRatio: selected.value.ratio,
       category: categoryValue.value,
+      country: countryValue.value || null,
       active: true,
     });
     imageUrl.value = "";
     partnerUrl.value = "";
+    countryValue.value = "";
     await load();
   } catch (e) {
     error.value = e.message || "Failed to create ad";
@@ -150,6 +155,7 @@ function startEdit(ad) {
   editImageUrl.value = ad.imageUrl;
   editPartnerUrl.value = ad.partnerUrl;
   editCategory.value = ad.category || CATEGORIES[0].value;
+  editCountry.value = ad.country || "";
   editError.value = "";
 }
 
@@ -190,6 +196,7 @@ async function handleSaveEdit(ad) {
       imageUrl: editImageUrl.value,
       partnerUrl: editPartnerUrl.value,
       category: editCategory.value,
+      country: editCountry.value || null,
     });
     editingId.value = null;
     await load();
@@ -248,6 +255,14 @@ function groupFor(p) {
             <option v-for="c in CATEGORIES" :key="c.value" :value="c.value">{{ c.label }}</option>
           </select>
           <p class="text-[11px] text-slate-400">Non-casino ads are shown instead of casino ads to blacklisted IPs (see Settings)</p>
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-medium text-slate-600">Country (optional)</label>
+          <select class="border border-slate-300 rounded-md px-2 py-1.5 text-sm" v-model="countryValue">
+            <option value="">All countries (default)</option>
+            <option v-for="c in COUNTRIES" :key="c.code" :value="c.code">{{ c.name }}</option>
+          </select>
+          <p class="text-[11px] text-slate-400">If set, shown only to visitors from this country instead of the default ad</p>
         </div>
       </div>
 
@@ -322,6 +337,13 @@ function groupFor(p) {
                 <option v-for="c in CATEGORIES" :key="c.value" :value="c.value">{{ c.label }}</option>
               </select>
             </div>
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-medium text-slate-600">Country (optional)</label>
+              <select class="border border-slate-300 rounded-md px-2 py-1.5 text-sm" v-model="editCountry">
+                <option value="">All countries (default)</option>
+                <option v-for="c in COUNTRIES" :key="c.code" :value="c.code">{{ c.name }}</option>
+              </select>
+            </div>
             <p v-if="editError" class="text-sm text-red-600">{{ editError }}</p>
             <div class="flex items-center gap-3">
               <button
@@ -344,6 +366,12 @@ function groupFor(p) {
                 {{ findOption(ad)?.ratioLabel || ad.aspectRatio }}
               </span>
               <div class="flex items-center gap-1.5">
+                <span
+                  v-if="ad.country"
+                  class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700"
+                >
+                  {{ COUNTRIES.find((c) => c.code === ad.country)?.name || ad.country }}
+                </span>
                 <span
                   v-if="ad.category && ad.category !== 'casino'"
                   class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700"
