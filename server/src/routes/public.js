@@ -146,13 +146,19 @@ publicRouter.get("/ads", async (req, res) => {
     params.push(aspectRatio);
   }
 
-  // Prefer an ad targeted at the page's active language; fall back to
-  // language-agnostic (locale IS NULL) rows for the same placement. Targeting
-  // follows the displayed locale, not the visitor's country, so an English
-  // page always gets the English ad regardless of where the visitor is from.
+  // Prefer an ad targeted at the page's active language; if none exists,
+  // fall back to an English-targeted ad, then to language-agnostic
+  // (locale IS NULL) rows for the same placement. Targeting follows the
+  // displayed locale, not the visitor's country, so an English page always
+  // gets the English ad regardless of where the visitor is from.
   if (locale) {
     const [targeted] = await req.db.query(`${sql} AND locale = ? ORDER BY RAND() LIMIT 1`, [...params, locale]);
     if (targeted[0]) return res.json(applyLocaleOverride(targeted[0], locale));
+  }
+
+  if (locale && locale !== "en") {
+    const [english] = await req.db.query(`${sql} AND locale = ? ORDER BY RAND() LIMIT 1`, [...params, "en"]);
+    if (english[0]) return res.json(applyLocaleOverride(english[0], locale));
   }
 
   sql += " AND locale IS NULL ORDER BY RAND() LIMIT 1";
