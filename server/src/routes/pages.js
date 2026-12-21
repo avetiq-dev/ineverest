@@ -1,0 +1,221 @@
+import { Router } from "express";
+import { createId } from "@paralleldrive/cuid2";
+import { extractIp, parseRequestMeta } from "../lib/geo.js";
+import { nowYerevanSql } from "../lib/time.js";
+import { detectLocaleFromIp } from "../lib/countryLocale.js";
+import { t } from "../lib/i18n.js";
+import { renderHead, renderLayout } from "../views/layout.js";
+import { pickAd, applyLocaleOverride } from "../views/ads.js";
+import { renderHome } from "../views/home.js";
+import { renderCategory } from "../views/category.js";
+import { renderArticle } from "../views/article.js";
+import { renderPrivacy } from "../views/privacy.js";
+import { renderGoBridge, detectEnv } from "../views/goBridge.js";
+
+export const pagesRouter = Router();
+
+const LOCALE_COOKIE = "locale";
+const YEAR_MS = 1000 * 60 * 60 * 24 * 365;
+
+function resolveLocale(req) {
+  const cookieLocale = req.cookies?.[LOCALE_COOKIE];
+  if (cookieLocale && req.tenant.locales.includes(cookieLocale)) return { locale: cookieLocale, isAuto: false };
+  const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
+  return { locale: detectLocaleFromIp(ip, req.tenant.locales, "en"), isAuto: true };
+}
+
+function ensureVisitorId(req, res) {
+  let visitorId = req.cookies?.visitor_id;
+  if (!visitorId) {
+    visitorId = createId();
+    res.cookie("visitor_id", visitorId, { maxAge: YEAR_MS, httpOnly: true, sameSite: "lax" });
+  }
+  return visitorId;
+}
+
+// Shared per-request setup every page needs: resolved locale, the header's
+// category nav, the six fixed/overlay ad placements (mirrors LocaleLayout.vue
+// loading them all on mount), rewarded/overlay Settings, and a recorded Visit
+// row (done here, server-side, instead of a client POST /api/track/visit).
+async function loadLayoutContext(req, res) {
+  const { locale, isAuto } = resolveLocale(req);
+  const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
+  const db = req.db;
+  const tenant = req.tenant;
+
+  const visitorId = ensureVisitorId(req, res);
+  const { browser, os, deviceType, country } = parseRequestMeta(ip, req.headers["user-agent"]);
+  db.query(
+    `INSERT INTO Visit (id, visitorId, path, locale, ip, country, browser, os, deviceType, referrer, createdAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [createId(), visitorId, req.path, locale, ip, country, browser, os, deviceType, req.headers.referer || null, nowYerevanSql()]
+  ).catch((err) => console.error("track visit failed", err));
+
+  const [categoryRows] = await db.query("SELECT id, slug, translations FROM Category ORDER BY createdAt ASC");
+  const categoriesById = {};
+  const categoriesForNav = [];
+  for (const r of categoryRows) {
+    const name = r.translations[locale]?.name ?? r.translations.en?.name ?? r.translations[tenant.defaultLocale]?.name ?? r.slug;
+    categoriesById[r.id] = { slug: r.slug, name };
+    categoriesForNav.push({ slug: r.slug, name });
+  }
+
+  const [settingsRows] = await db.query(
+    "SELECT rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds FROM Setting WHERE id = 'singleton' LIMIT 1"
+  );
+  const settings = settingsRows[0] ?? {
+    rewardedDelaySeconds: 5,
+    rewardedScrollPercent: 50,
+    rewardedRepeatEnabled: false,
+    rewardedRepeatSeconds: 30,
+  };
+
+  const [topAd, bottomAd, leftAd, rightAd, fullPageAd, rewardedAd] = await Promise.all([
+    pickAd(db, ip, "top_anchor", "banner_thin", locale),
+    pickAd(db, ip, "bottom_anchor", "banner_wide", locale),
+    pickAd(db, ip, "left_sidebar", "portrait", locale),
+    pickAd(db, ip, "right_sidebar", "portrait", locale),
+    pickAd(db, ip, "full_page", "portrait", locale),
+    pickAd(db, ip, "rewarded", "portrait", locale),
+  ]);
+
+  const labels = {
+    ad_placeholder: t(locale, "ad_placeholder", tenant.defaultLocale),
+    ad_placeholder_sub: t(locale, "ad_placeholder_sub", tenant.defaultLocale),
+    ad_close: t(locale, "ad_close", tenant.defaultLocale),
+  };
+
+  return {
+    locale,
+    isAuto,
+    ip,
+    categoriesById,
+    categoriesForNav,
+    settings,
+    ads: { topAd, bottomAd, leftAd, rightAd, fullPageAd, rewardedAd },
+    labels,
+  };
+}
+
+function sendPage(req, res, ctx, page) {
+  const head = renderHead({
+    siteUrl: req.tenant.siteUrl,
+    locale: ctx.locale,
+    title: page.title,
+    description: page.description,
+    path: page.path,
+    image: page.image,
+    type: page.type,
+    jsonLd: page.jsonLd,
+    noindex: page.noindex,
+  });
+  const html = renderLayout({
+    tenant: req.tenant,
+    locale: ctx.locale,
+    ip: ctx.ip,
+    isAuto: ctx.isAuto,
+    returnPath: req.originalUrl,
+    categories: ctx.categoriesForNav,
+    settings: ctx.settings,
+    ads: ctx.ads,
+    bodyHtml: page.bodyHtml,
+    head,
+  });
+  res.status(page.notFound ? 404 : 200).send(html);
+}
+
+pagesRouter.get("/", async (req, res) => {
+  const ctx = await loadLayoutContext(req, res);
+  const page = await renderHome({ db: req.db, tenant: req.tenant, locale: ctx.locale, ip: ctx.ip, labels: ctx.labels, categoriesById: ctx.categoriesById });
+  sendPage(req, res, ctx, page);
+});
+
+pagesRouter.get("/category/:slug", async (req, res) => {
+  const ctx = await loadLayoutContext(req, res);
+  const page = await renderCategory({
+    db: req.db,
+    tenant: req.tenant,
+    locale: ctx.locale,
+    ip: ctx.ip,
+    labels: ctx.labels,
+    slug: req.params.slug,
+    categoriesById: ctx.categoriesById,
+  });
+  sendPage(req, res, ctx, page);
+});
+
+pagesRouter.get("/article/:slug", async (req, res) => {
+  const ctx = await loadLayoutContext(req, res);
+  const page = await renderArticle({ db: req.db, tenant: req.tenant, locale: ctx.locale, ip: ctx.ip, labels: ctx.labels, slug: req.params.slug });
+  sendPage(req, res, ctx, page);
+});
+
+pagesRouter.get("/privacy", async (req, res) => {
+  const ctx = await loadLayoutContext(req, res);
+  const page = renderPrivacy({ tenant: req.tenant, locale: ctx.locale });
+  sendPage(req, res, ctx, page);
+});
+
+// Normal link click, full reload, no JS: sets the explicit-override cookie
+// (or clears it for "auto") and redirects back to wherever the switcher was
+// used from. Mirrors web/src/i18n/index.js's setLocale()/clearSavedLocale().
+pagesRouter.get("/set-locale/:code", (req, res) => {
+  const code = req.params.code;
+  const rawReturn = typeof req.query.return === "string" ? req.query.return : "/";
+  const returnPath = rawReturn.startsWith("/") && !rawReturn.startsWith("//") ? rawReturn : "/";
+
+  if (code === "auto" || !req.tenant.locales.includes(code)) {
+    res.clearCookie(LOCALE_COOKIE);
+  } else {
+    res.cookie(LOCALE_COOKIE, code, { maxAge: YEAR_MS, sameSite: "lax" });
+  }
+  res.redirect(302, returnPath);
+});
+
+// Ad redirect bridge. See views/goBridge.js for the in-app-escape vs.
+// reachability-checked-redirect split, and public/go-bridge.js for the one
+// deliberate client-side exception (the reachability probe itself).
+pagesRouter.get("/go/:adId", async (req, res) => {
+  const rawLang = req.query.lang;
+  const locale = typeof rawLang === "string" && req.tenant.locales.includes(rawLang) ? rawLang : resolveLocale(req).locale;
+
+  const [rows] = await req.db.query("SELECT * FROM Ad WHERE id = ? LIMIT 1", [req.params.adId]);
+  const adRow = rows[0] ? applyLocaleOverride(rows[0], locale) : null;
+
+  function isSafeUrl(value) {
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" || url.protocol === "http:";
+    } catch {
+      return false;
+    }
+  }
+
+  if (!adRow || !isSafeUrl(adRow.partnerUrl)) {
+    res.redirect(302, "/");
+    return;
+  }
+
+  const alreadyTracked = req.query.tracked === "1";
+  if (!alreadyTracked) {
+    const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
+    const { browser, os, deviceType, country } = parseRequestMeta(ip, req.headers["user-agent"]);
+    const visitorId = ensureVisitorId(req, res);
+    req.db
+      .query(
+        `INSERT INTO AdClick (id, adId, locale, path, placement, visitorId, ip, country, browser, os, deviceType, createdAt)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [createId(), adRow.id, locale, req.path, adRow.placement, visitorId, ip, country, browser, os, deviceType, nowYerevanSql()]
+      )
+      .catch((err) => console.error("track click failed", err));
+  }
+
+  const rawSimulate = req.query.simulate;
+  const env = detectEnv(req.headers["user-agent"], rawSimulate);
+
+  const hereUrl = new URL(req.originalUrl, req.tenant.siteUrl);
+  hereUrl.searchParams.set("tracked", "1");
+
+  const { html } = renderGoBridge({ tenant: req.tenant, locale, env, ad: adRow, hereUrl: hereUrl.toString() });
+  res.send(html);
+});

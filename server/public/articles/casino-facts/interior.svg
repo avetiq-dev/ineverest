@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540">
+  <defs><linearGradient id="light" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#e9bc77" stop-opacity=".55"/><stop offset="1" stop-color="#e9bc77" stop-opacity="0"/></linearGradient></defs>
+  <rect width="960" height="540" fill="#182e39"/>
+  <path d="M0 402h960v138H0z" fill="#0a141d"/>
+  <g stroke="#e9bc77" fill="none" opacity=".45"><path d="M111 402V222a104 104 0 0 1 208 0v180m322 0V222a104 104 0 0 1 208 0v180M355 402V196a125 125 0 0 1 250 0v206M0 540l341-138m619 138L619 402M285 540l137-138m253 138L538 402M0 467h960"/></g>
+  <path d="M394 277h172v125H394zM132 300h166v102H132zm530 0h166v102H662z" fill="#245047"/>
+  <path d="M206 192h18l73 210H134zm262-29h24l98 239H370zm268 29h18l73 210H664z" fill="url(#light)"/>
+  <path d="M215 115v66m265-78v48m265-36v66" stroke="#e9bc77" stroke-width="3"/>
+  <g fill="#f4e8d4"><circle cx="215" cy="190" r="12"/><circle cx="480" cy="160" r="15"/><circle cx="745" cy="190" r="12"/></g>
+  <ellipse cx="480" cy="410" rx="200" ry="40" fill="#0a141d"/>
+  <ellipse cx="480" cy="396" rx="200" ry="40" fill="#245047" stroke="#e9bc77" stroke-width="4"/>
+  <ellipse cx="480" cy="396" rx="159" ry="23" fill="none" stroke="#e9bc77" opacity=".5"/>
+</svg>

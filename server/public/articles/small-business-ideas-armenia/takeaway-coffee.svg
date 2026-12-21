@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540">
+  <title>Takeaway coffee and a pastry on a café counter</title>
+  <defs><pattern id="wall" width="65" height="33" patternUnits="userSpaceOnUse"><path d="M0 0h65M32 0v33" stroke="#af674b" opacity=".22" fill="none"/></pattern></defs>
+  <path fill="#e6a987" d="M0 0h960v540H0Z"/><path fill="url(#wall)" d="M0 0h960v406H0Z"/>
+  <path d="M102 402V223a155 155 0 0 1 310 0v179Z" fill="#315355" stroke="#f6d7a9" stroke-width="12"/>
+  <path d="M113 402V232a144 144 0 0 1 288 0v170" fill="#4f7771"/>
+  <circle cx="303" cy="194" r="44" fill="#f0c88d"/>
+  <path d="m113 352 80-66 47 33 73-57 88 59v81H113Z" fill="#88a289"/>
+  <path d="M257 78v324M108 248h297" stroke="#f6d7a9" stroke-width="8"/>
+  <path d="M0 398h960v142H0Z" fill="#8d5548"/><path d="M0 402h960v25H0Z" fill="#edbf8d"/><path d="M30 483h900m-892 29h870" stroke="#bd8566" opacity=".5" stroke-width="3"/>
+  <ellipse cx="605" cy="442" rx="222" ry="27" fill="#6f413d" opacity=".55"/>
+  <path d="m474 210 24 201q2 14 19 16h105q16-2 18-16l24-201Z" fill="#fbe6ba" stroke="#744c43" stroke-width="5"/>
+  <path d="m482 276 15 95h144l15-95Z" fill="#b76554"/><circle cx="569" cy="323" r="29" fill="#f2cc96"/>
+  <path d="M568 307c-15 4-21 18-13 26 9 9 25 1 29-9 4-13-4-21-16-17Zm-12 26c9-2 19-11 22-24" fill="#925343" stroke="#f2cc96" stroke-width="2"/>
+  <path d="M464 203q0-12 12-12h186q12 0 12 12v15H464Zm18-12 8-20h158l8 20Z" fill="#2d4d4d" stroke="#203c40" stroke-width="4"/>
+  <path d="M539 153c-32-29 33-34 13-62m32 66c-30-22 28-38 17-63" fill="none" stroke="#fff1d0" stroke-width="5" stroke-linecap="round"/>
+  <ellipse cx="754" cy="420" rx="107" ry="18" fill="#fbe6ba"/><ellipse cx="754" cy="418" rx="87" ry="11" fill="#d9ae81"/>
+  <path d="M682 405c18-24 35-30 52-29 5-14 34-16 46-7 20-1 38 12 42 32-11 9-25 10-36 0-21 10-49 8-64-2-15 10-29 12-40 6Z" fill="#db9b55" stroke="#98583e" stroke-width="4"/>
+  <path d="M718 381q13 8 12 20m22-31q11 12 10 33m17-34q14 12 13 32" fill="none" stroke="#a6603c" stroke-width="4"/>
+</svg>

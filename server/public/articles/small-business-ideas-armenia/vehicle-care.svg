@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540">
+  <title>A freshly washed car in a detailing bay</title>
+  <defs><pattern id="tile" width="58" height="58" patternUnits="userSpaceOnUse"><path d="M0 58V0h58" fill="none" stroke="#8ca9a1" opacity=".28" stroke-width="2"/></pattern></defs>
+  <path d="M0 0h960v540H0Z" fill="#25474a"/><path d="M0 0h960v405H0z" fill="url(#tile)"/>
+  <path d="M113 403V181a102 102 0 0 1 102-102h525a102 102 0 0 1 102 102v222" fill="#375b5c" stroke="#83aa9d" stroke-width="8"/>
+  <path d="M0 404h960v136H0Z" fill="#6a9388"/><path d="M10 514h909m-892-34h893m-767-73L76 540m734-133 77 133m-407-132v132" opacity=".38" stroke="#cee1c8" stroke-width="3"/>
+  <path d="M195 111h191m191 0h181" stroke="#fae7b5" stroke-width="8" stroke-linecap="round"/>
+  <ellipse cx="495" cy="439" rx="344" ry="29" fill="#284a4d" opacity=".72"/>
+  <path d="m192 332 64-24 69-86c16-20 43-27 71-27h173c39 0 68 13 93 42l49 59 60 25c29 12 44 30 44 61v23H166v-35c0-17 10-30 26-38Z" fill="#bc6257" stroke="#f2c49a" stroke-width="5"/>
+  <path d="m280 303 62-70c12-11 27-15 52-15h168c35 0 58 13 79 37l35 48Z" fill="#91b5a9"/>
+  <path d="M467 218v85m-133-44 46-31m144 66 89-59" stroke="#deebd2" stroke-width="6"/>
+  <path d="M175 382h622M292 332h381" stroke="#703f46" stroke-width="4"/>
+  <path d="m177 354 42-14h34l-9 15-68 12m589-25 35 14 8 14-43-7" fill="#fce2a4"/>
+  <g fill="#263d43" stroke="#c3d5c1" stroke-width="6"><circle cx="286" cy="405" r="45"/><circle cx="695" cy="405" r="45"/></g>
+  <g fill="#91b5a9"><circle cx="286" cy="405" r="20"/><circle cx="695" cy="405" r="20"/></g>
+  <g fill="#f7e5c1"><path d="m228 157 7 21 22 7-22 7-7 22-7-22-22-7 22-7Zm527 3 7 23 23 7-23 7-7 23-7-23-23-7 23-7Zm-54 60 4 12 13 4-13 4-4 12-4-12-12-4 12-4Z"/><circle cx="188" cy="239" r="6"/><circle cx="781" cy="259" r="7"/></g>
+</svg>

@@ -1,0 +1,180 @@
+import { escapeHtml } from "./util.js";
+import { t } from "../lib/i18n.js";
+import { renderFixedAd } from "./ads.js";
+
+const SITE_NAME = "InEverest";
+const TOP_ANCHOR_HEIGHT_PX = 96;
+const BOTTOM_ANCHOR_HEIGHT_PX = 96;
+
+// Flag emoji per locale, same mapping as the old LanguageSwitcher.vue - a
+// visual hint only, the text label is always the uppercase locale code.
+const FLAGS = {
+  hy: "🇦🇲", ru: "🇷🇺", en: "🇬🇧", uz: "🇺🇿", uk: "🇺🇦", ky: "🇰🇬", tg: "🇹🇯",
+  az: "🇦🇿", ro: "🇷🇴", be: "🇧🇾", tr: "🇹🇷", es: "🇪🇸", pt: "🇵🇹", id: "🇮🇩",
+  bn: "🇧🇩", th: "🇹🇭", km: "🇰🇭", si: "🇱🇰", ur: "🇵🇰", ms: "🇲🇾", tl: "🇵🇭",
+  ko: "🇰🇷", ja: "🇯🇵", vi: "🇻🇳", fr: "🇫🇷", ne: "🇳🇵", ar: "🇸🇦", zh: "🇨🇳",
+};
+
+export function renderHead({ siteUrl, locale, title, description, path, image, type = "website", jsonLd, noindex }) {
+  const canonical = `${siteUrl}${path}`;
+  const absoluteImage = image ? (image.startsWith("http") ? image : `${siteUrl}${image}`) : null;
+  return `<!doctype html>
+<html lang="${locale}" class="h-full antialiased">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>${escapeHtml(title)} | ${SITE_NAME}</title>
+    <meta name="description" content="${escapeHtml(description)}" />
+    <meta name="robots" content="${noindex ? "noindex, nofollow" : "index, follow"}" />
+    <link rel="canonical" href="${canonical}" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="stylesheet" href="/styles.css" />
+    <meta property="og:site_name" content="${SITE_NAME}" />
+    <meta property="og:type" content="${type}" />
+    <meta property="og:title" content="${escapeHtml(title)}" />
+    <meta property="og:description" content="${escapeHtml(description)}" />
+    <meta property="og:url" content="${canonical}" />
+${absoluteImage ? `    <meta property="og:image" content="${escapeHtml(absoluteImage)}" />\n` : ""}    <meta name="twitter:card" content="${absoluteImage ? "summary_large_image" : "summary"}" />
+    <meta name="twitter:title" content="${escapeHtml(title)}" />
+    <meta name="twitter:description" content="${escapeHtml(description)}" />
+${absoluteImage ? `    <meta name="twitter:image" content="${escapeHtml(absoluteImage)}" />\n` : ""}${jsonLd ? `    <script type="application/ld+json">${JSON.stringify(jsonLd)}<\/script>\n` : ""}    <style>
+      /* Pure-CSS dismiss for fixed ad slots (no JS): checking the hidden
+         checkbox hides its paired ad wrapper via the general sibling combinator. */
+      input[id^="dismiss-"]:checked ~ [data-fixed-ad] { display: none !important; }
+    </style>
+  </head>`;
+}
+
+function renderLanguageSwitcher({ locale, tenantLocales, isAuto, returnPath }) {
+  const ret = encodeURIComponent(returnPath || "/");
+  const items = tenantLocales
+    .map((l) => {
+      const active = !isAuto && l === locale;
+      return `<li><a href="/set-locale/${l}?return=${ret}" class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-left hover:bg-slate-50 dark:hover:bg-slate-700 ${active ? "font-semibold text-indigo-600 dark:text-indigo-400" : "text-slate-600 dark:text-slate-300"}"><span>${FLAGS[l] || ""}</span><span>${l.toUpperCase()}</span></a></li>`;
+    })
+    .join("");
+  return `
+    <details class="relative">
+      <summary class="list-none flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 bg-transparent border border-slate-300 dark:border-slate-600 rounded-md px-2 py-1 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800">
+        <span>${FLAGS[locale] || ""}</span>
+        <span>${locale.toUpperCase()}</span>
+        ${isAuto ? `<span class="text-[10px] text-slate-400 dark:text-slate-500">(auto)</span>` : ""}
+      </summary>
+      <ul class="absolute right-0 mt-1 w-32 max-h-80 overflow-y-auto bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-md shadow-lg py-1 z-50">
+        <li><a href="/set-locale/auto?return=${ret}" class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-left hover:bg-slate-50 dark:hover:bg-slate-700 ${isAuto ? "font-semibold text-indigo-600 dark:text-indigo-400" : "text-slate-600 dark:text-slate-300"}"><span>🌐</span><span>Auto</span></a></li>
+        ${items}
+      </ul>
+    </details>`;
+}
+
+function renderHeader({ locale, categories, labels, hasTopAd, tenantLocales, isAuto, returnPath }) {
+  const navLinks = categories
+    .map((c) => `<a href="/category/${escapeHtml(c.slug)}" class="px-3 py-2 rounded-md hover:text-indigo-700 hover:bg-indigo-50 dark:hover:text-indigo-400 dark:hover:bg-slate-800 transition-colors">${escapeHtml(c.name)}</a>`)
+    .join("");
+  const mobileLinks = categories
+    .map((c) => `<a href="/category/${escapeHtml(c.slug)}">${escapeHtml(c.name)}</a>`)
+    .join("");
+  return `
+    ${hasTopAd ? `<div style="height:${TOP_ANCHOR_HEIGHT_PX}px" aria-hidden="true"></div>` : ""}
+    <header class="sticky z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-700" style="top:${hasTopAd ? TOP_ANCHOR_HEIGHT_PX : 0}px">
+      <div class="h-[3px] bg-gradient-to-r from-indigo-600 via-violet-500 to-indigo-600"></div>
+      <div class="max-w-6xl mx-auto px-4">
+        <div class="flex items-center justify-between h-16 md:h-20 gap-4">
+          <a href="/" class="flex items-center shrink-0">
+            <img src="/logo.png" alt="${escapeHtml(labels.siteName)}" class="h-9 md:h-8 w-auto dark:hidden" />
+            <img src="/logo-dark.png" alt="${escapeHtml(labels.siteName)}" class="h-9 md:h-8 w-auto hidden dark:block" />
+          </a>
+          <nav class="hidden md:flex items-center gap-1 text-sm font-semibold text-slate-600 dark:text-slate-300">
+            <a href="/" class="px-3 py-2 rounded-md hover:text-indigo-700 hover:bg-indigo-50 dark:hover:text-indigo-400 dark:hover:bg-slate-800 transition-colors">${escapeHtml(labels.nav_home)}</a>
+            ${navLinks}
+          </nav>
+          <div class="flex items-center gap-3">
+            ${renderLanguageSwitcher({ locale, tenantLocales, isAuto, returnPath })}
+            <div class="h-5 w-px bg-slate-200 dark:bg-slate-700 hidden md:block"></div>
+            <details class="md:hidden relative">
+              <summary class="list-none p-2 rounded-md text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18" stroke-linecap="round" /></svg>
+              </summary>
+              <div class="absolute left-0 right-0 top-full bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 shadow-md">
+                <nav class="flex flex-col p-4 gap-3 text-sm font-medium text-slate-700 dark:text-slate-300">
+                  <a href="/">${escapeHtml(labels.nav_home)}</a>
+                  ${mobileLinks}
+                  <a href="/privacy">${escapeHtml(labels.nav_privacy)}</a>
+                </nav>
+              </div>
+            </details>
+          </div>
+        </div>
+      </div>
+    </header>`;
+}
+
+function renderFooter({ locale, labels }) {
+  const year = new Date().getFullYear();
+  return `
+    <footer class="mt-auto bg-slate-900 text-slate-300">
+      <div class="max-w-6xl mx-auto px-4 py-8 flex flex-col md:flex-row items-center justify-between gap-4">
+        <p class="text-sm">&copy; ${year} ${escapeHtml(labels.siteName)}. ${escapeHtml(labels.footer_rights)}</p>
+        <a href="/privacy" class="text-sm hover:text-white underline">${escapeHtml(labels.footer_privacy)}</a>
+      </div>
+    </footer>`;
+}
+
+// Full-page interstitial + rewarded-ad overlay shell. Empty/hidden on first
+// paint; ad-overlay.js (the one deliberate client-side exception - timing and
+// scroll-depth gating can't be computed server-side) fills it in and reveals
+// it according to Settings.rewardedDelaySeconds / rewardedScrollPercent, and
+// re-fetches a fresh rewarded ad via one `/api/ads` call if repeat is enabled.
+function renderOverlayShell({ fullPageAd, rewardedAd, settings, locale, labels }) {
+  const config = {
+    fullPageAd,
+    rewardedAd,
+    locale,
+    label: labels.ad_placeholder,
+    closeLabel: labels.ad_close,
+    rewardedDelaySeconds: settings.rewardedDelaySeconds,
+    rewardedScrollPercent: settings.rewardedScrollPercent,
+    rewardedRepeatEnabled: !!settings.rewardedRepeatEnabled,
+    rewardedRepeatSeconds: settings.rewardedRepeatSeconds,
+  };
+  return `
+    <div id="ad-overlay-root"></div>
+    <script type="application/json" id="ad-overlay-config">${JSON.stringify(config)}<\/script>
+    <script src="/ad-link.js"><\/script>
+    <script src="/ad-overlay.js"><\/script>`;
+}
+
+// Wraps page-specific body HTML with the shared header/footer/fixed-ads/
+// overlay chrome that every page carried via LocaleLayout.vue.
+export function renderLayout({ tenant, locale, ip, isAuto, returnPath, categories, settings, ads, bodyHtml, head }) {
+  const labels = {
+    siteName: t(locale, "siteName", tenant.defaultLocale),
+    nav_home: t(locale, "nav_home", tenant.defaultLocale),
+    nav_privacy: t(locale, "nav_privacy", tenant.defaultLocale),
+    footer_rights: t(locale, "footer_rights", tenant.defaultLocale),
+    footer_privacy: t(locale, "footer_privacy", tenant.defaultLocale),
+    ad_placeholder: t(locale, "ad_placeholder", tenant.defaultLocale),
+    ad_close: t(locale, "ad_close", tenant.defaultLocale),
+  };
+  const hasTopAd = !!ads.topAd;
+  return `${head}
+  <body class="min-h-full flex flex-col">
+    <div class="flex flex-col min-h-screen" style="padding-bottom:${ads.bottomAd ? BOTTOM_ANCHOR_HEIGHT_PX : 0}px">
+      ${renderFixedAd("top_anchor", ads.topAd, locale, labels)}
+      ${renderHeader({ locale, categories, labels, hasTopAd, tenantLocales: tenant.locales, isAuto, returnPath })}
+      <main class="flex-1 w-full max-w-6xl mx-auto px-4 py-8">
+        ${bodyHtml}
+      </main>
+      ${renderFooter({ locale, labels })}
+      ${renderFixedAd("bottom_anchor", ads.bottomAd, locale, labels)}
+      ${renderFixedAd("left_sidebar", ads.leftAd, locale, labels)}
+      ${renderFixedAd("right_sidebar", ads.rightAd, locale, labels)}
+      ${renderOverlayShell({ fullPageAd: ads.fullPageAd, rewardedAd: ads.rewardedAd, settings, locale, labels })}
+    </div>
+  </body>
+</html>`;
+}

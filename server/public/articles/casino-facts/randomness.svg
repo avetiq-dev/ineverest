@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540">
+  <defs><pattern id="dots" width="25" height="25" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.5" fill="#e9bc77" opacity=".22"/></pattern></defs>
+  <rect width="960" height="540" fill="#182e39"/><rect width="960" height="540" fill="url(#dots)"/>
+  <path d="M299 200h122m120 0h120M299 270h122m120 0h120M299 340h122m120 0h120" stroke="#e9bc77" stroke-width="3" stroke-dasharray="5 9"/>
+  <rect x="389" y="179" width="182" height="182" rx="26" fill="#245047" stroke="#e9bc77" stroke-width="3" transform="rotate(10 480 270)"/>
+  <path d="M480 179v182m-91-91h182" stroke="#e9bc77" opacity=".25" transform="rotate(10 480 270)"/>
+  <g fill="#f4e8d4" transform="rotate(10 480 270)"><circle cx="433" cy="223" r="11"/><circle cx="527" cy="223" r="11"/><circle cx="480" cy="270" r="11"/><circle cx="433" cy="317" r="11"/><circle cx="527" cy="317" r="11"/></g>
+  <g fill="#c56d64"><circle cx="272" cy="200" r="10"/><circle cx="272" cy="340" r="10"/><circle cx="688" cy="270" r="10"/></g>
+  <g stroke="#e9bc77" stroke-width="3" fill="none"><circle cx="272" cy="270" r="10"/><circle cx="688" cy="200" r="10"/><circle cx="688" cy="340" r="10"/></g>
+</svg>
