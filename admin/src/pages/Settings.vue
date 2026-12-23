@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, ref } from "vue";
 import { api } from "../lib/api.js";
+import { AD_COUNTRIES, countryFlag } from "../lib/content.js";
 
 const rewardedDelaySeconds = ref(5);
 const rewardedScrollPercent = ref(50);
@@ -8,6 +9,7 @@ const rewardedRepeatEnabled = ref(false);
 const rewardedRepeatSeconds = ref(30);
 const blacklistedIpList = ref([]);
 const ipInput = ref("");
+const adCountryList = ref([]);
 const loading = ref(true);
 const saving = ref(false);
 const error = ref("");
@@ -26,8 +28,20 @@ onMounted(async () => {
     .split(/[\n,]/)
     .map((s) => s.trim())
     .filter(Boolean);
+  adCountryList.value = (data.adCountries || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
   loading.value = false;
 });
+
+function selectAllCountries() {
+  adCountryList.value = AD_COUNTRIES.map((c) => c.code);
+}
+
+function clearCountries() {
+  adCountryList.value = [];
+}
 
 function addIp() {
   const val = ipInput.value.trim().replace(/,$/, "");
@@ -61,6 +75,7 @@ async function handleSave() {
       rewardedRepeatEnabled: !!rewardedRepeatEnabled.value,
       rewardedRepeatSeconds: Number(rewardedRepeatSeconds.value),
       blacklistedIps: blacklistedIpList.value.join("\n"),
+      adCountries: adCountryList.value.join(","),
     });
     saved.value = true;
   } catch (e) {
@@ -177,6 +192,32 @@ async function handleClearReports() {
         <p class="text-[11px] text-slate-400">
           Visitors from these IPs never see casino ads — a non-casino ad is shown instead (or none, if no non-casino ad is active).
           Press Enter or comma after typing an IP to add it.
+        </p>
+      </div>
+
+      <div class="flex flex-col gap-2 border-t border-slate-100 pt-4">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-medium text-slate-600">
+            Countries where ads are shown ({{ adCountryList.length }}/{{ AD_COUNTRIES.length }})
+          </label>
+          <div class="flex gap-3 text-xs">
+            <button type="button" @click="selectAllCountries" class="text-indigo-600 hover:underline">Select all</button>
+            <button type="button" @click="clearCountries" class="text-slate-500 hover:underline">Clear</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 border border-slate-200 rounded-md p-3 max-h-72 overflow-y-auto">
+          <label
+            v-for="c in AD_COUNTRIES"
+            :key="c.code"
+            class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer select-none"
+          >
+            <input type="checkbox" :value="c.code" v-model="adCountryList" class="accent-indigo-600" />
+            <span>{{ countryFlag(c.code) }} {{ c.name }}</span>
+          </label>
+        </div>
+        <p class="text-[11px] text-slate-400">
+          Visitors from the checked countries (detected by IP) see ads. Everyone else sees no ads and no ad placements at all.
+          If no country is checked, ads are shown to everyone. Visitors whose country can't be detected get no ads while a list is set.
         </p>
       </div>
 

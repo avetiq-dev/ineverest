@@ -23,7 +23,7 @@ function toSummary(row, locale, defaultLocale) {
   };
 }
 
-export async function renderHome({ db, tenant, locale, ip, labels, categoriesById }) {
+export async function renderHome({ db, tenant, locale, ip, adsAllowed, labels, categoriesById }) {
   const [articleRows] = await db.query(
     `SELECT a.* FROM Article a JOIN Category c ON c.id = a.categoryId WHERE a.published = 1 ORDER BY a.createdAt DESC`
   );
@@ -39,6 +39,7 @@ export async function renderHome({ db, tenant, locale, ip, labels, categoriesByI
       const cat = categoriesById[a.categoryId] || { slug: "", name: "" };
       cards.push(renderArticleCard({ locale, tenant, article: a, categoryName: cat.name, categorySlug: cat.slug }));
       if ((i + 1) % 4 === 0) {
+        if (!adsAllowed) continue;
         const ad = await pickAd(db, ip, "in_content", "banner_wide", locale);
         cards.push(`<div class="sm:col-span-2 lg:col-span-3">${renderInContentAd(ad, locale, labels)}</div>`);
       }

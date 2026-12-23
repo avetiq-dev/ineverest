@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { createId } from "@paralleldrive/cuid2";
-import { extractIp, isBlacklistedIp, parseRequestMeta } from "../lib/geo.js";
+import { extractIp, isAdCountryAllowed, isBlacklistedIp, parseRequestMeta } from "../lib/geo.js";
 import { nowYerevanSql } from "../lib/time.js";
 import { detectLocaleFromIp } from "../lib/countryLocale.js";
 
@@ -130,6 +130,11 @@ publicRouter.get("/ads", async (req, res) => {
   if (!placement) return res.status(400).json({ error: "placement is required" });
 
   const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
+
+  // Country whitelist (Setting.adCountries): visitors outside it get no ads.
+  const [settingRows] = await req.db.query("SELECT adCountries FROM Setting WHERE id = 'singleton' LIMIT 1");
+  if (!isAdCountryAllowed(settingRows[0]?.adCountries, parseRequestMeta(ip, "").country)) return res.json(null);
+
   if (await isBlacklistedIp(req.db, ip)) {
     // Blacklisted visitors (e.g. ad-network reviewers) never see the rewarded
     // overlay at all, and get this one fixed placeholder instead for every

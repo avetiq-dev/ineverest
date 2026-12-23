@@ -12,7 +12,7 @@ function renderImageOrPlaceholder(src, alt, aspect = "aspect-video") {
   return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" class="${aspect} w-full rounded-lg object-cover" />`;
 }
 
-export async function renderArticle({ db, tenant, locale, ip, labels, slug }) {
+export async function renderArticle({ db, tenant, locale, ip, adsAllowed, labels, slug }) {
   const [rows] = await db.query(
     `SELECT a.*, c.slug AS categorySlug, c.translations AS categoryTranslations
      FROM Article a JOIN Category c ON c.id = a.categoryId
@@ -48,7 +48,7 @@ export async function renderArticle({ db, tenant, locale, ip, labels, slug }) {
   if (row.showImages) parts.push(`<div class="mb-8">${renderImageOrPlaceholder(images?.cover, loc.title)}</div>`);
   parts.push(`<p class="text-lg text-slate-700 dark:text-slate-300 leading-relaxed mb-6">${escapeHtml(loc.intro)}</p>`);
 
-  parts.push(await adBlock());
+  if (adsAllowed) parts.push(await adBlock());
 
   const sectionBlocks = [];
   for (let i = 0; i < sections.length; i++) {
@@ -61,7 +61,7 @@ export async function renderArticle({ db, tenant, locale, ip, labels, slug }) {
           <p class="text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">${escapeHtml(section.text)}</p>
         </div>
       </section>`);
-    if (i === 1) sectionBlocks.push(await adBlock());
+    if (i === 1 && adsAllowed) sectionBlocks.push(await adBlock());
   }
   parts.push(`<div class="mt-8 flex flex-col gap-8">${sectionBlocks.join("")}</div>`);
 
@@ -77,7 +77,7 @@ export async function renderArticle({ db, tenant, locale, ip, labels, slug }) {
             <p class="text-sm text-slate-600 dark:text-slate-400">${escapeHtml(item.description)}</p>
           </div>
         </div>`);
-      if ((i + 1) % 8 === 0) itemBlocks.push(`<div class="sm:col-span-2">${await adBlock()}</div>`);
+      if ((i + 1) % 8 === 0 && adsAllowed) itemBlocks.push(`<div class="sm:col-span-2">${await adBlock()}</div>`);
     }
     parts.push(`
       <div class="mt-10">
@@ -86,10 +86,11 @@ export async function renderArticle({ db, tenant, locale, ip, labels, slug }) {
       </div>`);
   }
 
-  parts.push(`<div class="mt-10">${await adBlock()}</div>`);
+  if (adsAllowed) parts.push(`<div class="mt-10">${await adBlock()}</div>`);
   parts.push(`<div class="mt-8"><a href="/" class="text-indigo-600 dark:text-indigo-400 font-medium hover:underline">&larr; ${escapeHtml(t(locale, "back_home", defaultLocale))}</a></div>`);
 
   async function adBlock() {
+    if (!adsAllowed) return "";
     const ad = await pickAd(db, ip, "in_content", "banner_wide", locale);
     return renderInContentAd(ad, locale, labels);
   }

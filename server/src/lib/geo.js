@@ -29,3 +29,21 @@ export async function isBlacklistedIp(db, ip) {
   const [rows] = await db.query("SELECT blacklistedIps FROM Setting WHERE id = 'singleton' LIMIT 1");
   return parseBlacklistedIps(rows[0]?.blacklistedIps).includes(ip);
 }
+
+// Setting.adCountries is a comma-separated list of ISO country codes the ads
+// are restricted to (entered via the admin UI). Empty = no restriction.
+export function parseAdCountries(raw) {
+  return (raw || "")
+    .split(/[\n,\s]+/)
+    .map((s) => s.trim().toUpperCase())
+    .filter(Boolean);
+}
+
+// Ads (and their placeholders) are shown only to visitors whose geo-IP
+// country is whitelisted. An unresolvable country ("Unknown") is not
+// whitelisted, so it gets no ads whenever a whitelist is configured.
+export function isAdCountryAllowed(rawAdCountries, country) {
+  const list = parseAdCountries(rawAdCountries);
+  if (list.length === 0) return true;
+  return list.includes(country);
+}

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { createId } from "@paralleldrive/cuid2";
-import { extractIp, parseRequestMeta } from "../lib/geo.js";
+import { extractIp, parseRequestMeta, isAdCountryAllowed } from "../lib/geo.js";
 import { nowYerevanSql } from "../lib/time.js";
 import { detectLocaleFromIp } from "../lib/countryLocale.js";
 import { t } from "../lib/i18n.js";
@@ -61,7 +61,7 @@ async function loadLayoutContext(req, res) {
   }
 
   const [settingsRows] = await db.query(
-    "SELECT rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds FROM Setting WHERE id = 'singleton' LIMIT 1"
+    "SELECT rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds, adCountries FROM Setting WHERE id = 'singleton' LIMIT 1"
   );
   const settings = settingsRows[0] ?? {
     rewardedDelaySeconds: 5,
@@ -70,13 +70,17 @@ async function loadLayoutContext(req, res) {
     rewardedRepeatSeconds: 30,
   };
 
+  // Country whitelist (Setting.adCountries): visitors outside it get no ads
+  // and no placeholders at all, on any placement.
+  const adsAllowed = isAdCountryAllowed(settings.adCountries, country);
+  const noAd = Promise.resolve(null);
   const [topAd, bottomAd, leftAd, rightAd, fullPageAd, rewardedAd] = await Promise.all([
-    pickAd(db, ip, "top_anchor", "banner_thin", locale),
-    pickAd(db, ip, "bottom_anchor", "banner_wide", locale),
-    pickAd(db, ip, "left_sidebar", "portrait", locale),
-    pickAd(db, ip, "right_sidebar", "portrait", locale),
-    pickAd(db, ip, "full_page", "portrait", locale),
-    pickAd(db, ip, "rewarded", "portrait", locale),
+    adsAllowed ? pickAd(db, ip, "top_anchor", "banner_thin", locale) : noAd,
+    adsAllowed ? pickAd(db, ip, "bottom_anchor", "banner_wide", locale) : noAd,
+    adsAllowed ? pickAd(db, ip, "left_sidebar", "portrait", locale) : noAd,
+    adsAllowed ? pickAd(db, ip, "right_sidebar", "portrait", locale) : noAd,
+    adsAllowed ? pickAd(db, ip, "full_page", "portrait", locale) : noAd,
+    adsAllowed ? pickAd(db, ip, "rewarded", "portrait", locale) : noAd,
   ]);
 
   const labels = {
@@ -89,6 +93,7 @@ async function loadLayoutContext(req, res) {
     locale,
     isAuto,
     ip,
+    adsAllowed,
     categoriesById,
     categoriesForNav,
     settings,
@@ -118,6 +123,7 @@ function sendPage(req, res, ctx, page) {
     categories: ctx.categoriesForNav,
     settings: ctx.settings,
     ads: ctx.ads,
+    adsAllowed: ctx.adsAllowed,
     bodyHtml: page.bodyHtml,
     head,
   });
@@ -126,7 +132,7 @@ function sendPage(req, res, ctx, page) {
 
 pagesRouter.get("/", async (req, res) => {
   const ctx = await loadLayoutContext(req, res);
-  const page = await renderHome({ db: req.db, tenant: req.tenant, locale: ctx.locale, ip: ctx.ip, labels: ctx.labels, categoriesById: ctx.categoriesById });
+  const page = await renderHome({ db: req.db, tenant: req.tenant, locale: ctx.locale, ip: ctx.ip, adsAllowed: ctx.adsAllowed, labels: ctx.labels, categoriesById: ctx.categoriesById });
   sendPage(req, res, ctx, page);
 });
 
@@ -137,6 +143,7 @@ pagesRouter.get("/category/:slug", async (req, res) => {
     tenant: req.tenant,
     locale: ctx.locale,
     ip: ctx.ip,
+    adsAllowed: ctx.adsAllowed,
     labels: ctx.labels,
     slug: req.params.slug,
     categoriesById: ctx.categoriesById,
@@ -146,7 +153,7 @@ pagesRouter.get("/category/:slug", async (req, res) => {
 
 pagesRouter.get("/article/:slug", async (req, res) => {
   const ctx = await loadLayoutContext(req, res);
-  const page = await renderArticle({ db: req.db, tenant: req.tenant, locale: ctx.locale, ip: ctx.ip, labels: ctx.labels, slug: req.params.slug });
+  const page = await renderArticle({ db: req.db, tenant: req.tenant, locale: ctx.locale, ip: ctx.ip, adsAllowed: ctx.adsAllowed, labels: ctx.labels, slug: req.params.slug });
   sendPage(req, res, ctx, page);
 });
 

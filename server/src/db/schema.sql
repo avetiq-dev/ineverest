@@ -78,7 +78,8 @@ CREATE TABLE IF NOT EXISTS `Setting` (
   `rewardedScrollPercent` INT NOT NULL DEFAULT 50,
   `rewardedRepeatEnabled` BOOLEAN NOT NULL DEFAULT FALSE,
   `rewardedRepeatSeconds` INT NOT NULL DEFAULT 30,
-  `blacklistedIps` TEXT
+  `blacklistedIps` TEXT,
+  `adCountries` TEXT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 INSERT IGNORE INTO `Setting` (`id`, `rewardedDelaySeconds`, `rewardedScrollPercent`, `rewardedRepeatEnabled`, `rewardedRepeatSeconds`)

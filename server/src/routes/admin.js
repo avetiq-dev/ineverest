@@ -274,7 +274,7 @@ adminRouter.delete("/ads/:id", async (req, res) => {
 
 adminRouter.get("/settings", async (req, res) => {
   const [rows] = await req.db.query(
-    "SELECT rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds, blacklistedIps FROM Setting WHERE id = 'singleton' LIMIT 1"
+    "SELECT rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds, blacklistedIps, adCountries FROM Setting WHERE id = 'singleton' LIMIT 1"
   );
   res.json(
     rows[0] ?? {
@@ -283,6 +283,7 @@ adminRouter.get("/settings", async (req, res) => {
       rewardedRepeatEnabled: false,
       rewardedRepeatSeconds: 30,
       blacklistedIps: "",
+      adCountries: "",
     }
   );
 });
@@ -294,6 +295,7 @@ adminRouter.put("/settings", async (req, res) => {
     rewardedRepeatEnabled,
     rewardedRepeatSeconds,
     blacklistedIps = "",
+    adCountries,
   } = req.body || {};
   if (typeof rewardedDelaySeconds !== "number" || rewardedDelaySeconds < 0) {
     return res.status(400).json({ error: "rewardedDelaySeconds must be a non-negative number" });
@@ -310,10 +312,18 @@ adminRouter.put("/settings", async (req, res) => {
   if (typeof blacklistedIps !== "string") {
     return res.status(400).json({ error: "blacklistedIps must be a string" });
   }
+  if (adCountries !== undefined && (typeof adCountries !== "string" || !/^([A-Z]{2}(,[A-Z]{2})*)?$/.test(adCountries))) {
+    return res.status(400).json({ error: "adCountries must be comma-separated ISO country codes" });
+  }
   await req.db.query(
     "UPDATE Setting SET rewardedDelaySeconds = ?, rewardedScrollPercent = ?, rewardedRepeatEnabled = ?, rewardedRepeatSeconds = ?, blacklistedIps = ? WHERE id = 'singleton'",
     [rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds, blacklistedIps]
   );
+  // adCountries is optional so an older admin build that doesn't send it
+  // can't wipe the whitelist.
+  if (adCountries !== undefined) {
+    await req.db.query("UPDATE Setting SET adCountries = ? WHERE id = 'singleton'", [adCountries]);
+  }
   res.json({ ok: true });
 });
 

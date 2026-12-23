@@ -71,6 +71,20 @@ export const COUNTRIES = [
   { code: "MO", name: "Macau" },
 ];
 
+// Countries the ads can be whitelisted for (Settings -> Ad countries):
+// every ad-targeting country plus Russia and India.
+export const AD_COUNTRIES = [
+  { code: "RU", name: "Russia" },
+  { code: "IN", name: "India" },
+  ...COUNTRIES,
+];
+
+// ISO alpha-2 code -> flag emoji (regional indicator symbols).
+export function countryFlag(code) {
+  return String.fromCodePoint(...[...code.toUpperCase()].map((c) => 127397 + c.charCodeAt(0)));
+}
+
+
 export function emptyArticleImages() {
   return { cover: "", sections: ["", "", "", ""], items: [] };
 }
