@@ -1,8 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from "vue";
 import { api } from "../lib/api.js";
-import { AD_COUNTRIES, countryFlag, localeLabels } from "../lib/content.js";
-import { authState } from "../lib/auth.js";
+import { AD_COUNTRIES, countryFlag } from "../lib/content.js";
 
 const PLACEMENTS = [
   {
@@ -79,55 +78,23 @@ function findOption(ad) {
   return PLACEMENTS.find((p) => p.dbPlacement === ad.placement && p.ratio === ad.aspectRatio);
 }
 
-const locales = computed(() => authState.locales);
-
-// Per-locale overrides: { [locale]: { imageUrl, partnerUrl } }. A locale only
-// ends up in the payload sent to the API if one of its fields is non-empty
-// (see buildTranslationsPayload) — an empty entry just means "use the default".
-function overrideFor(store, locale) {
-  if (!store[locale]) store[locale] = { imageUrl: "", partnerUrl: "" };
-  return store[locale];
-}
-
-function buildTranslationsPayload(store) {
-  const out = {};
-  for (const [loc, v] of Object.entries(store)) {
-    if (v.imageUrl || v.partnerUrl) out[loc] = { imageUrl: v.imageUrl || undefined, partnerUrl: v.partnerUrl || undefined };
-  }
-  return Object.keys(out).length ? out : null;
-}
-
-function overrideCount(ad) {
-  return ad.translations ? Object.keys(ad.translations).length : 0;
-}
-
 const ads = ref([]);
 const imageUrl = ref("");
 const partnerUrl = ref("");
 const placementValue = ref(PLACEMENTS[0].value);
 const categoryValue = ref(CATEGORIES[0].value);
-const adLocaleValue = ref("");
 const adCountryValue = ref("");
 const error = ref("");
 const uploading = ref(false);
-const showOverrides = ref(false);
-const translationsValue = ref({});
-const activeOverrideLocale = ref(locales.value[0]);
-const overrideUploading = ref(false);
 
 const editingId = ref(null);
 const editImageUrl = ref("");
 const editPartnerUrl = ref("");
 const editCategory = ref(CATEGORIES[0].value);
-const editAdLocale = ref("");
 const editAdCountry = ref("");
 const editUploading = ref(false);
 const editError = ref("");
 const editSaving = ref(false);
-const editShowOverrides = ref(false);
-const editTranslations = ref({});
-const editActiveOverrideLocale = ref(locales.value[0]);
-const editOverrideUploading = ref(false);
 
 const selected = computed(() => PLACEMENTS.find((p) => p.value === placementValue.value));
 
@@ -143,6 +110,10 @@ async function handleCreate() {
     error.value = "Please upload an image file";
     return;
   }
+  if (!adCountryValue.value) {
+    error.value = "Please select a country";
+    return;
+  }
   try {
     await api.createAd({
       imageUrl: imageUrl.value,
@@ -150,36 +121,15 @@ async function handleCreate() {
       placement: selected.value.dbPlacement,
       aspectRatio: selected.value.ratio,
       category: categoryValue.value,
-      locale: adLocaleValue.value || null,
       country: adCountryValue.value || null,
-      translations: buildTranslationsPayload(translationsValue.value),
       active: true,
     });
     imageUrl.value = "";
     partnerUrl.value = "";
-    adLocaleValue.value = "";
     adCountryValue.value = "";
-    translationsValue.value = {};
-    showOverrides.value = false;
     await load();
   } catch (e) {
     error.value = e.message || "Failed to create ad";
-  }
-}
-
-async function handleOverrideFileSelected(e) {
-  const file = e.target.files?.[0];
-  e.target.value = "";
-  if (!file) return;
-  error.value = "";
-  overrideUploading.value = true;
-  try {
-    const data = await api.uploadAdImage(file);
-    overrideFor(translationsValue.value, activeOverrideLocale.value).imageUrl = data.imageUrl;
-  } catch (err) {
-    error.value = err.message || "Failed to upload image";
-  } finally {
-    overrideUploading.value = false;
   }
 }
 
@@ -209,36 +159,12 @@ function startEdit(ad) {
   editImageUrl.value = ad.imageUrl;
   editPartnerUrl.value = ad.partnerUrl;
   editCategory.value = ad.category || CATEGORIES[0].value;
-  editAdLocale.value = ad.locale || "";
   editAdCountry.value = ad.country || "";
-  const translations = {};
-  for (const [loc, v] of Object.entries(ad.translations || {})) {
-    translations[loc] = { imageUrl: v.imageUrl || "", partnerUrl: v.partnerUrl || "" };
-  }
-  editTranslations.value = translations;
-  editShowOverrides.value = Object.keys(translations).length > 0;
-  editActiveOverrideLocale.value = locales.value[0];
   editError.value = "";
 }
 
 function cancelEdit() {
   editingId.value = null;
-}
-
-async function handleEditOverrideFileSelected(e) {
-  const file = e.target.files?.[0];
-  e.target.value = "";
-  if (!file) return;
-  editError.value = "";
-  editOverrideUploading.value = true;
-  try {
-    const data = await api.uploadAdImage(file);
-    overrideFor(editTranslations.value, editActiveOverrideLocale.value).imageUrl = data.imageUrl;
-  } catch (err) {
-    editError.value = err.message || "Failed to upload image";
-  } finally {
-    editOverrideUploading.value = false;
-  }
 }
 
 async function handleEditFileSelected(e) {
@@ -267,6 +193,10 @@ async function handleSaveEdit(ad) {
     editError.value = "Please set a partner URL";
     return;
   }
+  if (!editAdCountry.value) {
+    editError.value = "Please select a country";
+    return;
+  }
   editSaving.value = true;
   try {
     await api.updateAd(ad.id, {
@@ -274,9 +204,7 @@ async function handleSaveEdit(ad) {
       imageUrl: editImageUrl.value,
       partnerUrl: editPartnerUrl.value,
       category: editCategory.value,
-      locale: editAdLocale.value || null,
       country: editAdCountry.value || null,
-      translations: buildTranslationsPayload(editTranslations.value),
     });
     editingId.value = null;
     await load();
@@ -297,6 +225,15 @@ async function handleDelete(id) {
   }
 }
 
+// The oldest active ad of a placement is the fallback shown to whitelisted
+// countries that have no ad of their own (mirrors server/src/lib/adSelect.js).
+function isFallback(ad) {
+  const group = ads.value.filter((a) => a.active && a.placement === ad.placement && a.aspectRatio === ad.aspectRatio);
+  if (!group.length) return false;
+  const first = group.reduce((m, a) => (new Date(a.createdAt) < new Date(m.createdAt) ? a : m));
+  return first.id === ad.id;
+}
+
 function groupFor(p) {
   return ads.value.filter((a) => a.placement === p.dbPlacement && a.aspectRatio === p.ratio);
 }
@@ -307,8 +244,7 @@ function groupFor(p) {
     <h1 class="text-2xl font-bold text-slate-900">Ads</h1>
     <p class="text-sm text-slate-500">
       Pick a placement, upload a matching image, set the partner link, and activate it. The
-      aspect ratio is set automatically based on the placement. Active ads are shown randomly
-      in matching slots across the site and link out to the partner URL.
+      aspect ratio is set automatically based on the placement. Each ad is shown to visitors from the selected country. A whitelisted country without its own ad sees the first ad created for that placement.
     </p>
 
     <form @submit.prevent="handleCreate" class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 flex flex-col gap-4">
@@ -338,19 +274,11 @@ function groupFor(p) {
         </div>
         <div class="flex flex-col gap-1">
           <label class="text-xs font-medium text-slate-600">Country</label>
-          <select class="border border-slate-300 rounded-md px-2 py-1.5 text-sm" v-model="adCountryValue">
-            <option value="">General (English fallback)</option>
+          <select class="border border-slate-300 rounded-md px-2 py-1.5 text-sm" v-model="adCountryValue" required>
+            <option value="" disabled>Select country…</option>
             <option v-for="c in AD_COUNTRIES" :key="c.code" :value="c.code">{{ countryFlag(c.code) }} {{ c.name }}</option>
           </select>
-          <p class="text-[11px] text-slate-400">Visitors from this country see this ad. Countries without their own ad get the general English ad</p>
-        </div>
-        <div class="flex flex-col gap-1">
-          <label class="text-xs font-medium text-slate-600">Language (optional)</label>
-          <select class="border border-slate-300 rounded-md px-2 py-1.5 text-sm" v-model="adLocaleValue">
-            <option value="">No language</option>
-            <option v-for="l in locales" :key="l" :value="l">{{ localeLabels[l] || l }}</option>
-          </select>
-          <p class="text-[11px] text-slate-400">Language of the ad creative (label only). Which ad is shown is decided by Country</p>
+          <p class="text-[11px] text-slate-400">Visitors from this country see this ad. A whitelisted country without its own ad sees the first ad created for this placement</p>
         </div>
       </div>
 
@@ -376,57 +304,6 @@ function groupFor(p) {
         </div>
         <div v-if="imageUrl" class="mt-1 h-20 w-fit rounded-md overflow-hidden border border-slate-200 bg-slate-50">
           <img :src="imageUrl" alt="" class="h-full w-auto object-contain" />
-        </div>
-      </div>
-
-      <div class="flex flex-col gap-2 border-t border-slate-100 pt-3">
-        <button type="button" @click="showOverrides = !showOverrides" class="self-start text-xs font-semibold text-indigo-600 hover:underline">
-          {{ showOverrides ? "Hide" : "Add" }} per-language overrides (optional)
-        </button>
-        <div v-if="showOverrides" class="flex flex-col gap-2">
-          <p class="text-[11px] text-slate-400">
-            Override the image and/or link for specific languages. Leave blank to use the default above.
-          </p>
-          <div class="flex flex-wrap gap-1.5">
-            <button
-              v-for="l in locales"
-              :key="l"
-              type="button"
-              @click="activeOverrideLocale = l"
-              class="px-2.5 py-1 rounded-md text-xs font-medium"
-              :class="activeOverrideLocale === l ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'"
-            >
-              {{ localeLabels[l] || l }}
-              <span v-if="translationsValue[l]?.imageUrl || translationsValue[l]?.partnerUrl">&bull;</span>
-            </button>
-          </div>
-          <div class="flex flex-col gap-1">
-            <label class="text-xs font-medium text-slate-600">Image override for {{ localeLabels[activeOverrideLocale] }}</label>
-            <div class="flex items-center gap-2">
-              <label class="shrink-0 text-xs font-semibold text-indigo-600 border border-indigo-200 rounded-md px-3 py-1.5 cursor-pointer hover:bg-indigo-50">
-                {{ overrideUploading ? "Uploading..." : "Upload file" }}
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
-                  class="hidden"
-                  @change="handleOverrideFileSelected"
-                  :disabled="overrideUploading"
-                />
-              </label>
-              <span class="text-xs text-slate-500 truncate">{{ overrideFor(translationsValue, activeOverrideLocale).imageUrl || "Using default image" }}</span>
-            </div>
-            <div v-if="overrideFor(translationsValue, activeOverrideLocale).imageUrl" class="mt-1 h-16 w-fit rounded-md overflow-hidden border border-slate-200 bg-slate-50">
-              <img :src="overrideFor(translationsValue, activeOverrideLocale).imageUrl" alt="" class="h-full w-auto object-contain" />
-            </div>
-          </div>
-          <div class="flex flex-col gap-1">
-            <label class="text-xs font-medium text-slate-600">Link override for {{ localeLabels[activeOverrideLocale] }}</label>
-            <input
-              class="border border-slate-300 rounded-md px-2 py-1.5 text-sm"
-              v-model="overrideFor(translationsValue, activeOverrideLocale).partnerUrl"
-              placeholder="Using default link"
-            />
-          </div>
         </div>
       </div>
 
@@ -479,69 +356,10 @@ function groupFor(p) {
             <div class="flex flex-col gap-1">
               <label class="text-xs font-medium text-slate-600">Country</label>
               <select class="border border-slate-300 rounded-md px-2 py-1.5 text-sm" v-model="editAdCountry">
-                <option value="">General (English fallback)</option>
+                <option value="" disabled>Select country…</option>
                 <option v-for="c in AD_COUNTRIES" :key="c.code" :value="c.code">{{ countryFlag(c.code) }} {{ c.name }}</option>
               </select>
             </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-medium text-slate-600">Language (optional)</label>
-              <select class="border border-slate-300 rounded-md px-2 py-1.5 text-sm" v-model="editAdLocale">
-                <option value="">No language</option>
-                <option v-for="l in locales" :key="l" :value="l">{{ localeLabels[l] || l }}</option>
-              </select>
-            </div>
-
-            <div class="flex flex-col gap-2 border-t border-slate-100 pt-3">
-              <button type="button" @click="editShowOverrides = !editShowOverrides" class="self-start text-xs font-semibold text-indigo-600 hover:underline">
-                {{ editShowOverrides ? "Hide" : "Add" }} per-language overrides (optional)
-              </button>
-              <div v-if="editShowOverrides" class="flex flex-col gap-2">
-                <p class="text-[11px] text-slate-400">
-                  Override the image and/or link for specific languages. Leave blank to use the default above.
-                </p>
-                <div class="flex flex-wrap gap-1.5">
-                  <button
-                    v-for="l in locales"
-                    :key="l"
-                    type="button"
-                    @click="editActiveOverrideLocale = l"
-                    class="px-2.5 py-1 rounded-md text-xs font-medium"
-                    :class="editActiveOverrideLocale === l ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'"
-                  >
-                    {{ localeLabels[l] || l }}
-                    <span v-if="editTranslations[l]?.imageUrl || editTranslations[l]?.partnerUrl">&bull;</span>
-                  </button>
-                </div>
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-medium text-slate-600">Image override for {{ localeLabels[editActiveOverrideLocale] }}</label>
-                  <div class="flex items-center gap-2">
-                    <label class="shrink-0 text-xs font-semibold text-indigo-600 border border-indigo-200 rounded-md px-3 py-1.5 cursor-pointer hover:bg-indigo-50">
-                      {{ editOverrideUploading ? "Uploading..." : "Upload file" }}
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp,image/gif"
-                        class="hidden"
-                        @change="handleEditOverrideFileSelected"
-                        :disabled="editOverrideUploading"
-                      />
-                    </label>
-                    <span class="text-xs text-slate-500 truncate">{{ overrideFor(editTranslations, editActiveOverrideLocale).imageUrl || "Using default image" }}</span>
-                  </div>
-                  <div v-if="overrideFor(editTranslations, editActiveOverrideLocale).imageUrl" class="mt-1 h-16 w-fit rounded-md overflow-hidden border border-slate-200 bg-slate-50">
-                    <img :src="overrideFor(editTranslations, editActiveOverrideLocale).imageUrl" alt="" class="h-full w-auto object-contain" />
-                  </div>
-                </div>
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-medium text-slate-600">Link override for {{ localeLabels[editActiveOverrideLocale] }}</label>
-                  <input
-                    class="border border-slate-300 rounded-md px-2 py-1.5 text-sm"
-                    v-model="overrideFor(editTranslations, editActiveOverrideLocale).partnerUrl"
-                    placeholder="Using default link"
-                  />
-                </div>
-              </div>
-            </div>
-
             <p v-if="editError" class="text-sm text-red-600">{{ editError }}</p>
             <div class="flex items-center gap-3">
               <button
@@ -571,16 +389,11 @@ function groupFor(p) {
                   {{ countryFlag(ad.country) }} {{ ad.country }}
                 </span>
                 <span
-                  v-if="ad.locale"
+                  v-if="isFallback(ad)"
                   class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700"
+                  title="Shown to whitelisted countries that have no ad of their own"
                 >
-                  {{ localeLabels[ad.locale] || ad.locale }}
-                </span>
-                <span
-                  v-if="overrideCount(ad) > 0"
-                  class="text-xs font-semibold px-2 py-0.5 rounded-full bg-sky-100 text-sky-700"
-                >
-                  {{ overrideCount(ad) }} lang override{{ overrideCount(ad) > 1 ? "s" : "" }}
+                  Fallback
                 </span>
                 <span
                   v-if="ad.category && ad.category !== 'casino'"

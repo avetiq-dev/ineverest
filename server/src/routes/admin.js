@@ -219,8 +219,8 @@ adminRouter.post("/ads", async (req, res) => {
     translations = null,
     active = true,
   } = req.body || {};
-  if (!imageUrl || !partnerUrl || !placement || !aspectRatio) {
-    return res.status(400).json({ error: "imageUrl, partnerUrl, placement and aspectRatio are required" });
+  if (!imageUrl || !partnerUrl || !placement || !aspectRatio || !country) {
+    return res.status(400).json({ error: "imageUrl, partnerUrl, placement, aspectRatio and country are required" });
   }
   if (!isLocalUploadPath(imageUrl)) {
     return res.status(400).json({ error: "imageUrl must be an uploaded file, not a URL" });
