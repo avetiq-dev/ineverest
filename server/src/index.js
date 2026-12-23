@@ -9,6 +9,7 @@ import { sitemapRouter } from "./routes/sitemap.js";
 import { prerenderRouter } from "./routes/prerender.js";
 import { pagesRouter } from "./routes/pages.js";
 import { tenantFromHost } from "./middleware/tenant.js";
+import { testCountryMiddleware } from "./lib/testCountry.js";
 
 const app = express();
 const uploadsDir = path.resolve(process.env.UPLOADS_DIR || "./uploads");
@@ -16,6 +17,7 @@ const publicDir = path.resolve(process.cwd(), "public");
 
 app.use(cors({ origin: true, credentials: true }));
 app.use(cookieParser());
+app.use(testCountryMiddleware);
 app.use(express.json({ limit: "2mb" }));
 // Upload URLs are tenant-prefixed (/uploads/<tenant>/ads/...), so one static
 // mount serves every tenant's files without any Host-based branching.

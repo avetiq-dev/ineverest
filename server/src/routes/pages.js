@@ -2,7 +2,8 @@ import { Router } from "express";
 import { createId } from "@paralleldrive/cuid2";
 import { extractIp, parseRequestMeta, isAdCountryAllowed } from "../lib/geo.js";
 import { nowYerevanSql } from "../lib/time.js";
-import { detectLocaleFromIp } from "../lib/countryLocale.js";
+import { localeForCountry } from "../lib/countryLocale.js";
+import { effectiveCountry } from "../lib/testCountry.js";
 import { t } from "../lib/i18n.js";
 import { renderHead, renderLayout } from "../views/layout.js";
 import { pickAd } from "../views/ads.js";
@@ -21,7 +22,7 @@ function resolveLocale(req) {
   const cookieLocale = req.cookies?.[LOCALE_COOKIE];
   if (cookieLocale && req.tenant.locales.includes(cookieLocale)) return { locale: cookieLocale, isAuto: false };
   const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
-  return { locale: detectLocaleFromIp(ip, req.tenant.locales, "en"), isAuto: true };
+  return { locale: localeForCountry(effectiveCountry(req, ip), req.tenant.locales, "en"), isAuto: true };
 }
 
 function ensureVisitorId(req, res) {
@@ -44,11 +45,14 @@ async function loadLayoutContext(req, res) {
   const tenant = req.tenant;
 
   const visitorId = ensureVisitorId(req, res);
-  const { browser, os, deviceType, country } = parseRequestMeta(ip, req.headers["user-agent"]);
+  const { browser, os, deviceType, country: realCountry } = parseRequestMeta(ip, req.headers["user-agent"]);
+  // Ads/language follow the ?ccc= test override when present; stats below
+  // keep the real country.
+  const country = effectiveCountry(req, ip);
   db.query(
     `INSERT INTO Visit (id, visitorId, path, locale, ip, country, browser, os, deviceType, referrer, createdAt)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [createId(), visitorId, req.path, locale, ip, country, browser, os, deviceType, req.headers.referer || null, nowYerevanSql()]
+    [createId(), visitorId, req.path, locale, ip, realCountry, browser, os, deviceType, req.headers.referer || null, nowYerevanSql()]
   ).catch((err) => console.error("track visit failed", err));
 
   const [categoryRows] = await db.query("SELECT id, slug, translations FROM Category ORDER BY createdAt ASC");
@@ -75,12 +79,12 @@ async function loadLayoutContext(req, res) {
   const adsAllowed = isAdCountryAllowed(settings.adCountries, country);
   const noAd = Promise.resolve(null);
   const [topAd, bottomAd, leftAd, rightAd, fullPageAd, rewardedAd] = await Promise.all([
-    adsAllowed ? pickAd(db, ip, "top_anchor", "banner_thin", locale) : noAd,
-    adsAllowed ? pickAd(db, ip, "bottom_anchor", "banner_wide", locale) : noAd,
-    adsAllowed ? pickAd(db, ip, "left_sidebar", "portrait", locale) : noAd,
-    adsAllowed ? pickAd(db, ip, "right_sidebar", "portrait", locale) : noAd,
-    adsAllowed ? pickAd(db, ip, "full_page", "portrait", locale) : noAd,
-    adsAllowed ? pickAd(db, ip, "rewarded", "portrait", locale) : noAd,
+    adsAllowed ? pickAd(db, ip, "top_anchor", "banner_thin", country) : noAd,
+    adsAllowed ? pickAd(db, ip, "bottom_anchor", "banner_wide", country) : noAd,
+    adsAllowed ? pickAd(db, ip, "left_sidebar", "portrait", country) : noAd,
+    adsAllowed ? pickAd(db, ip, "right_sidebar", "portrait", country) : noAd,
+    adsAllowed ? pickAd(db, ip, "full_page", "portrait", country) : noAd,
+    adsAllowed ? pickAd(db, ip, "rewarded", "portrait", country) : noAd,
   ]);
 
   const labels = {
@@ -93,6 +97,7 @@ async function loadLayoutContext(req, res) {
     locale,
     isAuto,
     ip,
+    country,
     adsAllowed,
     categoriesById,
     categoriesForNav,
@@ -132,7 +137,7 @@ function sendPage(req, res, ctx, page) {
 
 pagesRouter.get("/", async (req, res) => {
   const ctx = await loadLayoutContext(req, res);
-  const page = await renderHome({ db: req.db, tenant: req.tenant, locale: ctx.locale, ip: ctx.ip, adsAllowed: ctx.adsAllowed, labels: ctx.labels, categoriesById: ctx.categoriesById });
+  const page = await renderHome({ db: req.db, tenant: req.tenant, locale: ctx.locale, ip: ctx.ip, country: ctx.country, adsAllowed: ctx.adsAllowed, labels: ctx.labels, categoriesById: ctx.categoriesById });
   sendPage(req, res, ctx, page);
 });
 
@@ -143,6 +148,7 @@ pagesRouter.get("/category/:slug", async (req, res) => {
     tenant: req.tenant,
     locale: ctx.locale,
     ip: ctx.ip,
+    country: ctx.country,
     adsAllowed: ctx.adsAllowed,
     labels: ctx.labels,
     slug: req.params.slug,
@@ -153,7 +159,7 @@ pagesRouter.get("/category/:slug", async (req, res) => {
 
 pagesRouter.get("/article/:slug", async (req, res) => {
   const ctx = await loadLayoutContext(req, res);
-  const page = await renderArticle({ db: req.db, tenant: req.tenant, locale: ctx.locale, ip: ctx.ip, adsAllowed: ctx.adsAllowed, labels: ctx.labels, slug: req.params.slug });
+  const page = await renderArticle({ db: req.db, tenant: req.tenant, locale: ctx.locale, ip: ctx.ip, country: ctx.country, adsAllowed: ctx.adsAllowed, labels: ctx.labels, slug: req.params.slug });
   sendPage(req, res, ctx, page);
 });
 

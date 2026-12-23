@@ -1,18 +1,18 @@
-import { isBlacklistedIp, parseRequestMeta } from "../lib/geo.js";
+import { isBlacklistedIp } from "../lib/geo.js";
 import { selectAdRow } from "../lib/adSelect.js";
 import { adHref, escapeHtml } from "./util.js";
 
 // Picks the ad to show for a placement, mirroring routes/public.js's GET
 // /ads: blacklisted visitors get the fixed placeholder ad (or nothing, for
 // "rewarded"); otherwise pick by the visitor's country (see selectAdRow).
-export async function pickAd(db, ip, placement, aspectRatio, locale) {
+export async function pickAd(db, ip, placement, aspectRatio, country) {
   if (await isBlacklistedIp(db, ip)) {
     if (placement === "rewarded") return null;
     const [rows] = await db.query("SELECT * FROM Ad WHERE id = 'blocked-ip-placeholder' AND active = 1 LIMIT 1");
     if (rows[0]) return rows[0];
   }
 
-  const row = await selectAdRow(db, { placement, aspectRatio, country: parseRequestMeta(ip, "").country });
+  const row = await selectAdRow(db, { placement, aspectRatio, country });
   return row ?? null;
 }
 

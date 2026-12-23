@@ -21,7 +21,7 @@ function toSummary(row, locale, defaultLocale) {
   };
 }
 
-export async function renderCategory({ db, tenant, locale, ip, adsAllowed, labels, slug, categoriesById }) {
+export async function renderCategory({ db, tenant, locale, ip, country, adsAllowed, labels, slug, categoriesById }) {
   const category = Object.values(categoriesById).find((c) => c.slug === slug);
   const categoryName = category?.name ?? slug;
 
@@ -41,7 +41,7 @@ export async function renderCategory({ db, tenant, locale, ip, adsAllowed, label
       cards.push(renderArticleCard({ locale, tenant, article: a, categoryName, categorySlug: slug }));
       if ((i + 1) % 4 === 0) {
         if (!adsAllowed) continue;
-        const ad = await pickAd(db, ip, "in_content", "banner_wide", locale);
+        const ad = await pickAd(db, ip, "in_content", "banner_wide", country);
         cards.push(`<div class="sm:col-span-2 lg:col-span-3">${renderInContentAd(ad, locale, labels)}</div>`);
       }
     }

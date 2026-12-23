@@ -12,7 +12,7 @@ function renderImageOrPlaceholder(src, alt, aspect = "aspect-video") {
   return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" class="${aspect} w-full rounded-lg object-cover" />`;
 }
 
-export async function renderArticle({ db, tenant, locale, ip, adsAllowed, labels, slug }) {
+export async function renderArticle({ db, tenant, locale, ip, country, adsAllowed, labels, slug }) {
   const [rows] = await db.query(
     `SELECT a.*, c.slug AS categorySlug, c.translations AS categoryTranslations
      FROM Article a JOIN Category c ON c.id = a.categoryId
@@ -91,7 +91,7 @@ export async function renderArticle({ db, tenant, locale, ip, adsAllowed, labels
 
   async function adBlock() {
     if (!adsAllowed) return "";
-    const ad = await pickAd(db, ip, "in_content", "banner_wide", locale);
+    const ad = await pickAd(db, ip, "in_content", "banner_wide", country);
     return renderInContentAd(ad, locale, labels);
   }
 

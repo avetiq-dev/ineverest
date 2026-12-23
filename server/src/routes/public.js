@@ -4,6 +4,7 @@ import { extractIp, isAdCountryAllowed, isBlacklistedIp, parseRequestMeta } from
 import { nowYerevanSql } from "../lib/time.js";
 import { detectLocaleFromIp } from "../lib/countryLocale.js";
 import { selectAdRow } from "../lib/adSelect.js";
+import { effectiveCountry } from "../lib/testCountry.js";
 
 export const publicRouter = Router();
 
@@ -120,8 +121,9 @@ publicRouter.get("/ads", async (req, res) => {
   const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
 
   // Country whitelist (Setting.adCountries): visitors outside it get no ads.
+  const country = effectiveCountry(req, ip);
   const [settingRows] = await req.db.query("SELECT adCountries FROM Setting WHERE id = 'singleton' LIMIT 1");
-  if (!isAdCountryAllowed(settingRows[0]?.adCountries, parseRequestMeta(ip, "").country)) return res.json(null);
+  if (!isAdCountryAllowed(settingRows[0]?.adCountries, country)) return res.json(null);
 
   if (await isBlacklistedIp(req.db, ip)) {
     // Blacklisted visitors (e.g. ad-network reviewers) never see the rewarded
@@ -134,7 +136,7 @@ publicRouter.get("/ads", async (req, res) => {
 
   // Pick by the visitor's country (dedicated ad -> English general ad ->
   // general ad); the page language no longer affects which ad is chosen.
-  const row = await selectAdRow(req.db, { placement, aspectRatio, country: parseRequestMeta(ip, "").country });
+  const row = await selectAdRow(req.db, { placement, aspectRatio, country });
   res.json(row ?? null);
 });
 
