@@ -176,7 +176,7 @@ adminRouter.post("/articles/upload", uploadArticleImage.single("image"), async (
 
 adminRouter.get("/ads", async (req, res) => {
   const [rows] = await req.db.query("SELECT * FROM Ad ORDER BY createdAt DESC");
-  res.json(rows);
+  res.json(rows.map((r) => ({ ...r, countries: r.countries ? r.countries.split(",") : [] })));
 });
 
 adminRouter.post("/ads/upload", upload.single("image"), async (req, res) => {
@@ -207,6 +207,18 @@ function sanitizeTranslations(translations) {
   return Object.keys(clean).length ? clean : null;
 }
 
+// Ad.countries is stored as a comma-separated list of ISO codes. Accepts an
+// array (or a comma string). Returns undefined when not provided, false when
+// invalid, null when empty, otherwise the normalized string.
+function normalizeCountries(input) {
+  if (input === undefined) return undefined;
+  if (input === null) return null;
+  const list = Array.isArray(input) ? input : String(input).split(",");
+  const codes = [...new Set(list.map((c) => String(c).trim().toUpperCase()).filter(Boolean))];
+  if (codes.some((c) => !/^[A-Z]{2}$/.test(c))) return false;
+  return codes.length ? codes.join(",") : null;
+}
+
 adminRouter.post("/ads", async (req, res) => {
   const {
     imageUrl,
@@ -215,18 +227,19 @@ adminRouter.post("/ads", async (req, res) => {
     aspectRatio,
     category = "casino",
     locale = null,
-    country = null,
+    countries,
     translations = null,
     active = true,
   } = req.body || {};
-  if (!imageUrl || !partnerUrl || !placement || !aspectRatio || !country) {
-    return res.status(400).json({ error: "imageUrl, partnerUrl, placement, aspectRatio and country are required" });
+  if (!imageUrl || !partnerUrl || !placement || !aspectRatio) {
+    return res.status(400).json({ error: "imageUrl, partnerUrl, placement and aspectRatio are required" });
   }
   if (!isLocalUploadPath(imageUrl)) {
     return res.status(400).json({ error: "imageUrl must be an uploaded file, not a URL" });
   }
-  if (country && !/^[A-Z]{2}$/.test(country)) {
-    return res.status(400).json({ error: "country must be a 2-letter ISO code" });
+  const cleanCountries = normalizeCountries(countries);
+  if (cleanCountries === false) {
+    return res.status(400).json({ error: "countries must be a list of 2-letter ISO codes" });
   }
   let cleanTranslations;
   try {
@@ -236,8 +249,8 @@ adminRouter.post("/ads", async (req, res) => {
   }
   const id = createId();
   await req.db.query(
-    "INSERT INTO Ad (id, imageUrl, partnerUrl, placement, aspectRatio, category, locale, country, translations, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    [id, imageUrl, partnerUrl, placement, aspectRatio, category, locale || null, country || null, JSON.stringify(cleanTranslations), !!active]
+    "INSERT INTO Ad (id, imageUrl, partnerUrl, placement, aspectRatio, category, locale, countries, translations, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [id, imageUrl, partnerUrl, placement, aspectRatio, category, locale || null, cleanCountries || null, JSON.stringify(cleanTranslations), !!active]
   );
   res.json({ id });
 });
@@ -250,15 +263,16 @@ adminRouter.put("/ads/:id", async (req, res) => {
     aspectRatio,
     category = "casino",
     locale = null,
-    country = null,
+    countries,
     translations = null,
     active,
   } = req.body || {};
   if (imageUrl && !isLocalUploadPath(imageUrl)) {
     return res.status(400).json({ error: "imageUrl must be an uploaded file, not a URL" });
   }
-  if (country && !/^[A-Z]{2}$/.test(country)) {
-    return res.status(400).json({ error: "country must be a 2-letter ISO code" });
+  const cleanCountries = normalizeCountries(countries);
+  if (cleanCountries === false) {
+    return res.status(400).json({ error: "countries must be a list of 2-letter ISO codes" });
   }
   let cleanTranslations;
   try {
@@ -267,8 +281,8 @@ adminRouter.put("/ads/:id", async (req, res) => {
     return res.status(400).json({ error: err.message });
   }
   await req.db.query(
-    "UPDATE Ad SET imageUrl = ?, partnerUrl = ?, placement = ?, aspectRatio = ?, category = ?, locale = ?, country = ?, translations = ?, active = ? WHERE id = ?",
-    [imageUrl, partnerUrl, placement, aspectRatio, category, locale || null, country || null, JSON.stringify(cleanTranslations), !!active, req.params.id]
+    "UPDATE Ad SET imageUrl = ?, partnerUrl = ?, placement = ?, aspectRatio = ?, category = ?, locale = ?, countries = IF(?, ?, countries), translations = ?, active = ? WHERE id = ?",
+    [imageUrl, partnerUrl, placement, aspectRatio, category, locale || null, cleanCountries !== undefined, cleanCountries ?? null, JSON.stringify(cleanTranslations), !!active, req.params.id]
   );
   res.json({ ok: true });
 });

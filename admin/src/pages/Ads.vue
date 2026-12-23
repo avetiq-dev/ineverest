@@ -83,15 +83,43 @@ const imageUrl = ref("");
 const partnerUrl = ref("");
 const placementValue = ref(PLACEMENTS[0].value);
 const categoryValue = ref(CATEGORIES[0].value);
-const adCountryValue = ref("");
 const error = ref("");
 const uploading = ref(false);
+
+// Countries panel on an ad card: which ad is open and the draft selection.
+const countriesOpenId = ref(null);
+const countriesDraft = ref([]);
+const countriesSaving = ref(false);
+const countriesError = ref("");
+
+function toggleCountries(ad) {
+  if (countriesOpenId.value === ad.id) {
+    countriesOpenId.value = null;
+    return;
+  }
+  countriesOpenId.value = ad.id;
+  countriesDraft.value = [...(ad.countries || [])];
+  countriesError.value = "";
+}
+
+async function saveCountries(ad) {
+  countriesSaving.value = true;
+  countriesError.value = "";
+  try {
+    await api.updateAd(ad.id, { ...ad, countries: countriesDraft.value });
+    countriesOpenId.value = null;
+    await load();
+  } catch (e) {
+    countriesError.value = e.message || "Failed to save countries";
+  } finally {
+    countriesSaving.value = false;
+  }
+}
 
 const editingId = ref(null);
 const editImageUrl = ref("");
 const editPartnerUrl = ref("");
 const editCategory = ref(CATEGORIES[0].value);
-const editAdCountry = ref("");
 const editUploading = ref(false);
 const editError = ref("");
 const editSaving = ref(false);
@@ -110,10 +138,6 @@ async function handleCreate() {
     error.value = "Please upload an image file";
     return;
   }
-  if (!adCountryValue.value) {
-    error.value = "Please select a country";
-    return;
-  }
   try {
     await api.createAd({
       imageUrl: imageUrl.value,
@@ -121,12 +145,10 @@ async function handleCreate() {
       placement: selected.value.dbPlacement,
       aspectRatio: selected.value.ratio,
       category: categoryValue.value,
-      country: adCountryValue.value || null,
       active: true,
     });
     imageUrl.value = "";
     partnerUrl.value = "";
-    adCountryValue.value = "";
     await load();
   } catch (e) {
     error.value = e.message || "Failed to create ad";
@@ -159,7 +181,6 @@ function startEdit(ad) {
   editImageUrl.value = ad.imageUrl;
   editPartnerUrl.value = ad.partnerUrl;
   editCategory.value = ad.category || CATEGORIES[0].value;
-  editAdCountry.value = ad.country || "";
   editError.value = "";
 }
 
@@ -193,10 +214,6 @@ async function handleSaveEdit(ad) {
     editError.value = "Please set a partner URL";
     return;
   }
-  if (!editAdCountry.value) {
-    editError.value = "Please select a country";
-    return;
-  }
   editSaving.value = true;
   try {
     await api.updateAd(ad.id, {
@@ -204,7 +221,6 @@ async function handleSaveEdit(ad) {
       imageUrl: editImageUrl.value,
       partnerUrl: editPartnerUrl.value,
       category: editCategory.value,
-      country: editAdCountry.value || null,
     });
     editingId.value = null;
     await load();
@@ -244,7 +260,7 @@ function groupFor(p) {
     <h1 class="text-2xl font-bold text-slate-900">Ads</h1>
     <p class="text-sm text-slate-500">
       Pick a placement, upload a matching image, set the partner link, and activate it. The
-      aspect ratio is set automatically based on the placement. Each ad is shown to visitors from the selected country. A whitelisted country without its own ad sees the first ad created for that placement.
+      aspect ratio is set automatically based on the placement. After adding an ad, open its "Countries" panel and tick the countries it should be shown in. A whitelisted country that no ad is assigned to sees the first ad created for that placement (marked Fallback).
     </p>
 
     <form @submit.prevent="handleCreate" class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 flex flex-col gap-4">
@@ -271,14 +287,6 @@ function groupFor(p) {
             <option v-for="c in CATEGORIES" :key="c.value" :value="c.value">{{ c.label }}</option>
           </select>
           <p class="text-[11px] text-slate-400">Non-casino ads are shown instead of casino ads to blacklisted IPs (see Settings)</p>
-        </div>
-        <div class="flex flex-col gap-1">
-          <label class="text-xs font-medium text-slate-600">Country</label>
-          <select class="border border-slate-300 rounded-md px-2 py-1.5 text-sm" v-model="adCountryValue" required>
-            <option value="" disabled>Select country…</option>
-            <option v-for="c in AD_COUNTRIES" :key="c.code" :value="c.code">{{ countryFlag(c.code) }} {{ c.name }}</option>
-          </select>
-          <p class="text-[11px] text-slate-400">Visitors from this country see this ad. A whitelisted country without its own ad sees the first ad created for this placement</p>
         </div>
       </div>
 
@@ -353,13 +361,6 @@ function groupFor(p) {
                 <option v-for="c in CATEGORIES" :key="c.value" :value="c.value">{{ c.label }}</option>
               </select>
             </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-medium text-slate-600">Country</label>
-              <select class="border border-slate-300 rounded-md px-2 py-1.5 text-sm" v-model="editAdCountry">
-                <option value="" disabled>Select country…</option>
-                <option v-for="c in AD_COUNTRIES" :key="c.code" :value="c.code">{{ countryFlag(c.code) }} {{ c.name }}</option>
-              </select>
-            </div>
             <p v-if="editError" class="text-sm text-red-600">{{ editError }}</p>
             <div class="flex items-center gap-3">
               <button
@@ -383,10 +384,10 @@ function groupFor(p) {
               </span>
               <div class="flex items-center gap-1.5">
                 <span
-                  v-if="ad.country"
-                  class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700"
+                  class="text-xs font-semibold px-2 py-0.5 rounded-full"
+                  :class="ad.countries?.length ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'"
                 >
-                  {{ countryFlag(ad.country) }} {{ ad.country }}
+                  {{ ad.countries?.length ? ad.countries.length + " countries" : "No countries" }}
                 </span>
                 <span
                   v-if="isFallback(ad)"
@@ -410,11 +411,41 @@ function groupFor(p) {
               </div>
             </div>
             <div class="flex items-center gap-3">
+              <button @click="toggleCountries(ad)" class="text-sm text-indigo-600 hover:underline">
+                {{ countriesOpenId === ad.id ? "Hide countries" : "Countries" }}
+              </button>
               <button @click="startEdit(ad)" class="text-sm text-indigo-600 hover:underline">Edit</button>
               <button @click="handleToggleActive(ad)" class="text-sm text-indigo-600 hover:underline">
                 {{ ad.active ? "Deactivate" : "Activate" }}
               </button>
               <button @click="handleDelete(ad.id)" class="text-sm text-red-600 hover:underline">Delete</button>
+            </div>
+            <div v-if="countriesOpenId === ad.id" class="flex flex-col gap-2 border-t border-slate-100 pt-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-slate-600">Show this ad in ({{ countriesDraft.length }} selected)</span>
+                <div class="flex items-center gap-3 text-xs">
+                  <button type="button" @click="countriesDraft = AD_COUNTRIES.map((c) => c.code)" class="text-indigo-600 hover:underline">Select all</button>
+                  <button type="button" @click="countriesDraft = []" class="text-indigo-600 hover:underline">Clear</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-x-2 gap-y-1 max-h-56 overflow-y-auto border border-slate-200 rounded-md p-2">
+                <label v-for="c in AD_COUNTRIES" :key="c.code" class="flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
+                  <input type="checkbox" :value="c.code" v-model="countriesDraft" class="accent-indigo-600" />
+                  <span>{{ countryFlag(c.code) }} {{ c.name }}</span>
+                </label>
+              </div>
+              <p v-if="countriesError" class="text-sm text-red-600">{{ countriesError }}</p>
+              <div class="flex items-center gap-3">
+                <button
+                  type="button"
+                  @click="saveCountries(ad)"
+                  :disabled="countriesSaving"
+                  class="text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 rounded-md px-3 py-1.5"
+                >
+                  {{ countriesSaving ? "Saving..." : "Save countries" }}
+                </button>
+                <button type="button" @click="countriesOpenId = null" class="text-sm text-slate-500 hover:underline">Cancel</button>
+              </div>
             </div>
           </div>
           </template>
