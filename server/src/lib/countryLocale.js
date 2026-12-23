@@ -14,6 +14,7 @@ export const COUNTRY_TO_LOCALE = {
   AZ: "az",
   MD: "ro",
   BY: "ru",
+  IN: "hi",
   TR: "tr",
   MX: "es",
   CL: "es",
@@ -25,9 +26,7 @@ export const COUNTRY_TO_LOCALE = {
   PE: "es",
   BO: "es",
   GT: "es",
-  ES: "es",
   BR: "pt",
-  PT: "pt",
   ID: "id",
   BD: "bn",
   TH: "th",
@@ -40,13 +39,9 @@ export const COUNTRY_TO_LOCALE = {
   JP: "ja",
   VN: "vi",
   CA: "en",
-  FR: "fr",
   NP: "ne",
   QA: "ar",
   MO: "zh",
-  CN: "zh",
-  TW: "zh",
-  HK: "zh",
 };
 
 // Countries with dedicated ad targeting (see Ad.country column) — used to

@@ -10,9 +10,9 @@ const BOTTOM_ANCHOR_HEIGHT_PX = 96;
 // visual hint only, the text label is always the uppercase locale code.
 const FLAGS = {
   hy: "🇦🇲", ru: "🇷🇺", en: "🇬🇧", uz: "🇺🇿", uk: "🇺🇦", ky: "🇰🇬", tg: "🇹🇯",
-  az: "🇦🇿", ro: "🇷🇴", be: "🇧🇾", tr: "🇹🇷", es: "🇪🇸", pt: "🇵🇹", id: "🇮🇩",
-  bn: "🇧🇩", th: "🇹🇭", km: "🇰🇭", si: "🇱🇰", ur: "🇵🇰", ms: "🇲🇾", tl: "🇵🇭",
-  ko: "🇰🇷", ja: "🇯🇵", vi: "🇻🇳", fr: "🇫🇷", ne: "🇳🇵", ar: "🇸🇦", zh: "🇨🇳",
+  az: "🇦🇿", ro: "🇷🇴", tr: "🇹🇷", es: "🇪🇸", pt: "🇵🇹", id: "🇮🇩",
+  bn: "🇧🇩", th: "🇹🇭", km: "🇰🇭", si: "🇱🇰", ur: "🇵🇰", ms: "🇲🇾",
+  ko: "🇰🇷", ja: "🇯🇵", vi: "🇻🇳", hi: "🇮🇳", ne: "🇳🇵", ar: "🇶🇦", zh: "🇲🇴",
 };
 
 export function renderHead({ siteUrl, locale, title, description, path, image, type = "website", jsonLd, noindex }) {

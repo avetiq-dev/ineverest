@@ -4,13 +4,13 @@ export const localeLabels = {
   hy: "Հայերեն",
   ru: "Русский",
   en: "English",
+  hi: "हिन्दी",
   uz: "O'zbekcha",
   uk: "Українська",
   ky: "Кыргызча",
   tg: "Тоҷикӣ",
   az: "Azərbaycan",
   ro: "Română",
-  be: "Беларуская",
   tr: "Türkçe",
   es: "Español",
   pt: "Português",
@@ -21,14 +21,12 @@ export const localeLabels = {
   si: "සිංහල",
   ur: "اردو",
   ms: "Bahasa Melayu",
-  tl: "Filipino",
   ko: "한국어",
   ja: "日本語",
   vi: "Tiếng Việt",
-  fr: "Français",
   ne: "नेपाली",
   ar: "العربية",
-  zh: "中文",
+  zh: "中文 (繁體)",
 };
 
 // Mirrors COUNTRIES in server/src/lib/countryLocale.js — used to populate the
@@ -72,26 +70,11 @@ export const COUNTRIES = [
 ];
 
 // Countries the ads can be whitelisted for (Settings -> Ad countries):
-// every ad-targeting country plus Russia, India and the EU markets.
+// every ad-targeting country plus Russia and India.
 export const AD_COUNTRIES = [
   { code: "RU", name: "Russia" },
   { code: "IN", name: "India" },
   ...COUNTRIES,
-  { code: "HU", name: "Hungary" },
-  { code: "GR", name: "Greece" },
-  { code: "IE", name: "Ireland" },
-  { code: "IT", name: "Italy" },
-  { code: "SK", name: "Slovakia" },
-  { code: "SI", name: "Slovenia" },
-  { code: "PL", name: "Poland" },
-  { code: "RO", name: "Romania" },
-  { code: "BG", name: "Bulgaria" },
-  { code: "EE", name: "Estonia" },
-  { code: "FI", name: "Finland" },
-  { code: "HR", name: "Croatia" },
-  { code: "CZ", name: "Czech Republic" },
-  { code: "LV", name: "Latvia" },
-  { code: "LU", name: "Luxembourg" },
 ];
 
 // ISO alpha-2 code -> flag emoji (regional indicator symbols).
