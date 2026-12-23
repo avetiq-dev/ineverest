@@ -113,19 +113,6 @@ publicRouter.get("/articles/:slug", async (req, res) => {
 
 // --- Ads ------------------------------------------------------------
 
-// Applies a per-locale imageUrl/partnerUrl override (see Ad.translations) on
-// top of the ad's defaults, if one exists for the given locale.
-function applyLocaleOverride(ad, locale) {
-  if (!ad) return ad;
-  const override = ad.translations?.[locale];
-  if (!override) return ad;
-  return {
-    ...ad,
-    imageUrl: override.imageUrl || ad.imageUrl,
-    partnerUrl: override.partnerUrl || ad.partnerUrl,
-  };
-}
-
 publicRouter.get("/ads", async (req, res) => {
   const { placement, aspectRatio, locale } = req.query;
   if (!placement) return res.status(400).json({ error: "placement is required" });
@@ -142,19 +129,19 @@ publicRouter.get("/ads", async (req, res) => {
     // other placement (seeded as the "blocked-ip-placeholder" Ad row per tenant).
     if (placement === "rewarded") return res.json(null);
     const [rows] = await req.db.query("SELECT * FROM Ad WHERE id = 'blocked-ip-placeholder' AND active = 1 LIMIT 1");
-    if (rows[0]) return res.json(applyLocaleOverride(rows[0], locale));
+    if (rows[0]) return res.json(rows[0]);
   }
 
   // Pick by the visitor's country (dedicated ad -> English general ad ->
   // general ad); the page language no longer affects which ad is chosen.
   const row = await selectAdRow(req.db, { placement, aspectRatio, country: parseRequestMeta(ip, "").country });
-  res.json(row ? applyLocaleOverride(row, locale) : null);
+  res.json(row ?? null);
 });
 
 publicRouter.get("/ads/:id", async (req, res) => {
   const [rows] = await req.db.query("SELECT * FROM Ad WHERE id = ? LIMIT 1", [req.params.id]);
   if (!rows[0]) return res.status(404).json({ error: "Not found" });
-  res.json(applyLocaleOverride(rows[0], req.query.locale));
+  res.json(rows[0]);
 });
 
 // Other active ads for the same placement/aspectRatio (typically the same
@@ -169,7 +156,7 @@ publicRouter.get("/ads/:id/alternates", async (req, res) => {
     "SELECT * FROM Ad WHERE placement = ? AND aspectRatio = ? AND active = 1 AND id != ? ORDER BY RAND()",
     [ad.placement, ad.aspectRatio, req.params.id]
   );
-  res.json(rows.map((r) => applyLocaleOverride(r, req.query.locale)));
+  res.json(rows);
 });
 
 // --- Settings (public read, used by the overlay ad manager) ------------

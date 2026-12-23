@@ -5,7 +5,7 @@ import { nowYerevanSql } from "../lib/time.js";
 import { detectLocaleFromIp } from "../lib/countryLocale.js";
 import { t } from "../lib/i18n.js";
 import { renderHead, renderLayout } from "../views/layout.js";
-import { pickAd, applyLocaleOverride } from "../views/ads.js";
+import { pickAd } from "../views/ads.js";
 import { renderHome } from "../views/home.js";
 import { renderCategory } from "../views/category.js";
 import { renderArticle } from "../views/article.js";
@@ -187,7 +187,7 @@ pagesRouter.get("/go/:adId", async (req, res) => {
   const locale = typeof rawLang === "string" && req.tenant.locales.includes(rawLang) ? rawLang : resolveLocale(req).locale;
 
   const [rows] = await req.db.query("SELECT * FROM Ad WHERE id = ? LIMIT 1", [req.params.adId]);
-  const adRow = rows[0] ? applyLocaleOverride(rows[0], locale) : null;
+  const adRow = rows[0] ?? null;
 
   function isSafeUrl(value) {
     try {
