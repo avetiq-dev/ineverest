@@ -75,12 +75,13 @@ function renderHeader({ locale, categories, labels, hasTopAd, tenantLocales, isA
   const navLinks = categories
     .map((c) => `<a href="/category/${escapeHtml(c.slug)}" class="px-3 py-2 rounded-md hover:text-indigo-700 hover:bg-indigo-50 dark:hover:text-indigo-400 dark:hover:bg-slate-800 transition-colors">${escapeHtml(c.name)}</a>`)
     .join("");
+  const mobileLinkClass = "block px-4 py-3 rounded-lg text-base font-semibold text-slate-200 hover:bg-white/10 active:bg-white/10 transition-colors";
   const mobileLinks = categories
-    .map((c) => `<a href="/category/${escapeHtml(c.slug)}">${escapeHtml(c.name)}</a>`)
+    .map((c) => `<a href="/category/${escapeHtml(c.slug)}" class="${mobileLinkClass}">${escapeHtml(c.name)}</a>`)
     .join("");
   return `
     ${hasTopAd ? `<div style="height:${TOP_ANCHOR_HEIGHT_PX}px" aria-hidden="true"></div>` : ""}
-    <header class="sticky z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-700" style="top:${hasTopAd ? TOP_ANCHOR_HEIGHT_PX : 0}px">
+    <header class="sticky z-30 bg-[#0c1c24]/90 backdrop-blur-md border-b border-white/10" style="top:${hasTopAd ? TOP_ANCHOR_HEIGHT_PX : 0}px">
       <div class="h-[3px] bg-gradient-to-r from-indigo-600 via-violet-500 to-indigo-600"></div>
       <div class="max-w-6xl mx-auto px-4">
         <div class="flex items-center justify-between h-16 md:h-20 gap-4">
@@ -95,15 +96,17 @@ function renderHeader({ locale, categories, labels, hasTopAd, tenantLocales, isA
           <div class="flex items-center gap-3">
             ${renderLanguageSwitcher({ locale, tenantLocales, isAuto, returnPath })}
             <div class="h-5 w-px bg-slate-200 dark:bg-slate-700 hidden md:block"></div>
-            <details class="md:hidden relative">
-              <summary class="list-none p-2 rounded-md text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18" stroke-linecap="round" /></svg>
+            <details class="md:hidden group">
+              <summary class="list-none [&::-webkit-details-marker]:hidden p-2 rounded-lg text-slate-200 hover:bg-white/10 cursor-pointer select-none" aria-label="Menu">
+                <svg class="group-open:hidden" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18" stroke-linecap="round" /></svg>
+                <svg class="hidden group-open:block" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18" stroke-linecap="round" /></svg>
               </summary>
-              <div class="absolute left-0 right-0 top-full bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 shadow-md">
-                <nav class="flex flex-col p-4 gap-3 text-sm font-medium text-slate-700 dark:text-slate-300">
-                  <a href="/">${escapeHtml(labels.nav_home)}</a>
+              <div class="absolute left-0 right-0 top-full bg-[#0c1c24] border-b border-white/10 shadow-xl">
+                <nav class="max-w-6xl mx-auto flex flex-col gap-1 p-3">
+                  <a href="/" class="${mobileLinkClass}">${escapeHtml(labels.nav_home)}</a>
                   ${mobileLinks}
-                  <a href="/privacy">${escapeHtml(labels.nav_privacy)}</a>
+                  <div class="my-1 border-t border-white/10"></div>
+                  <a href="/privacy" class="block px-4 py-3 rounded-lg text-sm font-medium text-slate-400 hover:bg-white/10 transition-colors">${escapeHtml(labels.nav_privacy)}</a>
                 </nav>
               </div>
             </details>
