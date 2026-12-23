@@ -80,7 +80,6 @@ function findOption(ad) {
 
 const ads = ref([]);
 const imageUrl = ref("");
-const partnerUrl = ref("");
 const placementValue = ref(PLACEMENTS[0].value);
 const categoryValue = ref(CATEGORIES[0].value);
 const error = ref("");
@@ -151,14 +150,12 @@ async function handleCreate() {
   try {
     await api.createAd({
       imageUrl: imageUrl.value,
-      partnerUrl: partnerUrl.value,
       placement: selected.value.dbPlacement,
       aspectRatio: selected.value.ratio,
       category: categoryValue.value,
       active: true,
     });
     imageUrl.value = "";
-    partnerUrl.value = "";
     await load();
   } catch (e) {
     error.value = e.message || "Failed to create ad";
@@ -220,10 +217,6 @@ async function handleSaveEdit(ad) {
     editError.value = "Please upload an image file";
     return;
   }
-  if (!editPartnerUrl.value) {
-    editError.value = "Please set a partner URL";
-    return;
-  }
   editSaving.value = true;
   try {
     await api.updateAd(ad.id, {
@@ -281,15 +274,6 @@ function groupFor(p) {
             <option v-for="p in PLACEMENTS" :key="p.value" :value="p.value">{{ p.label }}</option>
           </select>
           <p class="text-[11px] text-slate-400">{{ selected.hint }}</p>
-        </div>
-        <div class="flex flex-col gap-1">
-          <label class="text-xs font-medium text-slate-600">Partner URL</label>
-          <input
-            class="border border-slate-300 rounded-md px-2 py-1.5 text-sm"
-            v-model="partnerUrl"
-            placeholder="https://partner-site.com"
-            required
-          />
         </div>
         <div class="flex flex-col gap-1">
           <label class="text-xs font-medium text-slate-600">Category</label>
@@ -358,12 +342,13 @@ function groupFor(p) {
               </div>
             </div>
             <div class="flex flex-col gap-1">
-              <label class="text-xs font-medium text-slate-600">Partner URL</label>
+              <label class="text-xs font-medium text-slate-600">Default URL (optional)</label>
               <input
                 class="border border-slate-300 rounded-md px-2 py-1.5 text-sm"
                 v-model="editPartnerUrl"
                 placeholder="https://partner-site.com"
               />
+              <p class="text-[11px] text-slate-400">Used for countries without their own URL. Set per-country URLs in the Countries panel.</p>
             </div>
             <div class="flex flex-col gap-1">
               <label class="text-xs font-medium text-slate-600">Category</label>
@@ -387,7 +372,9 @@ function groupFor(p) {
             <div class="w-full h-32 rounded-md overflow-hidden bg-slate-100 flex items-center justify-center">
               <img :src="ad.imageUrl" alt="" class="max-w-full max-h-full object-contain" />
             </div>
-            <div class="text-xs text-slate-500 break-all">{{ ad.partnerUrl }}</div>
+            <div v-if="ad.partnerUrl" class="text-xs text-slate-500 break-all">{{ ad.partnerUrl }}</div>
+            <div v-else-if="!(ad.countries || []).length" class="text-xs text-amber-600">No URL yet - open Countries and add a URL per country</div>
+            <div v-else-if="(ad.countries || []).some((c) => !ad.countryUrls?.[c])" class="text-xs text-amber-600">Some countries have no URL</div>
             <div class="flex items-center justify-between">
               <span class="text-xs font-semibold uppercase tracking-wide text-slate-400">
                 {{ findOption(ad)?.ratioLabel || ad.aspectRatio }}

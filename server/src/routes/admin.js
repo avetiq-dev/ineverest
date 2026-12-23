@@ -264,8 +264,8 @@ adminRouter.post("/ads", async (req, res) => {
     translations = null,
     active = true,
   } = req.body || {};
-  if (!imageUrl || !partnerUrl || !placement || !aspectRatio) {
-    return res.status(400).json({ error: "imageUrl, partnerUrl, placement and aspectRatio are required" });
+  if (!imageUrl || !placement || !aspectRatio) {
+    return res.status(400).json({ error: "imageUrl, placement and aspectRatio are required" });
   }
   if (!isLocalUploadPath(imageUrl)) {
     return res.status(400).json({ error: "imageUrl must be an uploaded file, not a URL" });
@@ -287,7 +287,7 @@ adminRouter.post("/ads", async (req, res) => {
   const id = createId();
   await req.db.query(
     "INSERT INTO Ad (id, imageUrl, partnerUrl, placement, aspectRatio, category, locale, countries, countryUrls, translations, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    [id, imageUrl, partnerUrl, placement, aspectRatio, category, locale || null, cleanCountries || null, cleanCountryUrls || null, JSON.stringify(cleanTranslations), !!active]
+    [id, imageUrl, partnerUrl || "", placement, aspectRatio, category, locale || null, cleanCountries || null, cleanCountryUrls || null, JSON.stringify(cleanTranslations), !!active]
   );
   res.json({ id });
 });
@@ -324,7 +324,7 @@ adminRouter.put("/ads/:id", async (req, res) => {
   }
   await req.db.query(
     "UPDATE Ad SET imageUrl = ?, partnerUrl = ?, placement = ?, aspectRatio = ?, category = ?, locale = ?, countries = IF(?, ?, countries), countryUrls = IF(?, ?, countryUrls), translations = ?, active = ? WHERE id = ?",
-    [imageUrl, partnerUrl, placement, aspectRatio, category, locale || null, cleanCountries !== undefined, cleanCountries ?? null, cleanCountryUrls !== undefined, cleanCountryUrls ?? null, JSON.stringify(cleanTranslations), !!active, req.params.id]
+    [imageUrl, partnerUrl || "", placement, aspectRatio, category, locale || null, cleanCountries !== undefined, cleanCountries ?? null, cleanCountryUrls !== undefined, cleanCountryUrls ?? null, JSON.stringify(cleanTranslations), !!active, req.params.id]
   );
   res.json({ ok: true });
 });

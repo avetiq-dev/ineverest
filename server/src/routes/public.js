@@ -159,7 +159,8 @@ publicRouter.get("/ads/:id/alternates", async (req, res) => {
     [ad.placement, ad.aspectRatio, req.params.id]
   );
   const country = effectiveCountry(req, extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress));
-  res.json(rows.map((r) => withCountryUrl(r, country)));
+  // Ads with no destination URL for this visitor's country can't be an alternate.
+  res.json(rows.map((r) => withCountryUrl(r, country)).filter((r) => r.partnerUrl));
 });
 
 // --- Settings (public read, used by the overlay ad manager) ------------
