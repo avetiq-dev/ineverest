@@ -1,4 +1,5 @@
-import { isBlacklistedIp } from "../lib/geo.js";
+import { isBlacklistedIp, parseRequestMeta } from "../lib/geo.js";
+import { selectAdRow } from "../lib/adSelect.js";
 import { adHref, escapeHtml } from "./util.js";
 
 // Applies a per-locale imageUrl/partnerUrl override (see Ad.translations) on
@@ -17,8 +18,7 @@ export function applyLocaleOverride(ad, locale) {
 
 // Picks the ad to show for a placement, mirroring routes/public.js's GET
 // /ads: blacklisted visitors get the fixed placeholder ad (or nothing, for
-// "rewarded"); otherwise prefer an ad targeted at the active locale, then
-// English, then locale-agnostic rows.
+// "rewarded"); otherwise pick by the visitor's country (see selectAdRow).
 export async function pickAd(db, ip, placement, aspectRatio, locale) {
   if (await isBlacklistedIp(db, ip)) {
     if (placement === "rewarded") return null;
@@ -26,26 +26,8 @@ export async function pickAd(db, ip, placement, aspectRatio, locale) {
     if (rows[0]) return applyLocaleOverride(rows[0], locale);
   }
 
-  let sql = "SELECT * FROM Ad WHERE placement = ? AND active = 1";
-  const params = [placement];
-  if (aspectRatio) {
-    sql += " AND aspectRatio = ?";
-    params.push(aspectRatio);
-  }
-
-  if (locale) {
-    const [targeted] = await db.query(`${sql} AND locale = ? ORDER BY RAND() LIMIT 1`, [...params, locale]);
-    if (targeted[0]) return applyLocaleOverride(targeted[0], locale);
-  }
-
-  if (locale && locale !== "en") {
-    const [english] = await db.query(`${sql} AND locale = ? ORDER BY RAND() LIMIT 1`, [...params, "en"]);
-    if (english[0]) return applyLocaleOverride(english[0], locale);
-  }
-
-  sql += " AND locale IS NULL ORDER BY RAND() LIMIT 1";
-  const [rows] = await db.query(sql, params);
-  return applyLocaleOverride(rows[0], locale) ?? null;
+  const row = await selectAdRow(db, { placement, aspectRatio, country: parseRequestMeta(ip, "").country });
+  return row ? applyLocaleOverride(row, locale) : null;
 }
 
 // In-content ad (AdSlot.vue): real ad if one was picked, otherwise a dashed

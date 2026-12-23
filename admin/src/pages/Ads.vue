@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from "vue";
 import { api } from "../lib/api.js";
-import { localeLabels } from "../lib/content.js";
+import { AD_COUNTRIES, countryFlag, localeLabels } from "../lib/content.js";
 import { authState } from "../lib/auth.js";
 
 const PLACEMENTS = [
@@ -107,6 +107,7 @@ const partnerUrl = ref("");
 const placementValue = ref(PLACEMENTS[0].value);
 const categoryValue = ref(CATEGORIES[0].value);
 const adLocaleValue = ref("");
+const adCountryValue = ref("");
 const error = ref("");
 const uploading = ref(false);
 const showOverrides = ref(false);
@@ -119,6 +120,7 @@ const editImageUrl = ref("");
 const editPartnerUrl = ref("");
 const editCategory = ref(CATEGORIES[0].value);
 const editAdLocale = ref("");
+const editAdCountry = ref("");
 const editUploading = ref(false);
 const editError = ref("");
 const editSaving = ref(false);
@@ -149,12 +151,14 @@ async function handleCreate() {
       aspectRatio: selected.value.ratio,
       category: categoryValue.value,
       locale: adLocaleValue.value || null,
+      country: adCountryValue.value || null,
       translations: buildTranslationsPayload(translationsValue.value),
       active: true,
     });
     imageUrl.value = "";
     partnerUrl.value = "";
     adLocaleValue.value = "";
+    adCountryValue.value = "";
     translationsValue.value = {};
     showOverrides.value = false;
     await load();
@@ -206,6 +210,7 @@ function startEdit(ad) {
   editPartnerUrl.value = ad.partnerUrl;
   editCategory.value = ad.category || CATEGORIES[0].value;
   editAdLocale.value = ad.locale || "";
+  editAdCountry.value = ad.country || "";
   const translations = {};
   for (const [loc, v] of Object.entries(ad.translations || {})) {
     translations[loc] = { imageUrl: v.imageUrl || "", partnerUrl: v.partnerUrl || "" };
@@ -270,6 +275,7 @@ async function handleSaveEdit(ad) {
       partnerUrl: editPartnerUrl.value,
       category: editCategory.value,
       locale: editAdLocale.value || null,
+      country: editAdCountry.value || null,
       translations: buildTranslationsPayload(editTranslations.value),
     });
     editingId.value = null;
@@ -331,12 +337,20 @@ function groupFor(p) {
           <p class="text-[11px] text-slate-400">Non-casino ads are shown instead of casino ads to blacklisted IPs (see Settings)</p>
         </div>
         <div class="flex flex-col gap-1">
+          <label class="text-xs font-medium text-slate-600">Country</label>
+          <select class="border border-slate-300 rounded-md px-2 py-1.5 text-sm" v-model="adCountryValue">
+            <option value="">General (English fallback)</option>
+            <option v-for="c in AD_COUNTRIES" :key="c.code" :value="c.code">{{ countryFlag(c.code) }} {{ c.name }}</option>
+          </select>
+          <p class="text-[11px] text-slate-400">Visitors from this country see this ad. Countries without their own ad get the general English ad</p>
+        </div>
+        <div class="flex flex-col gap-1">
           <label class="text-xs font-medium text-slate-600">Language (optional)</label>
           <select class="border border-slate-300 rounded-md px-2 py-1.5 text-sm" v-model="adLocaleValue">
-            <option value="">All languages (default)</option>
+            <option value="">No language</option>
             <option v-for="l in locales" :key="l" :value="l">{{ localeLabels[l] || l }}</option>
           </select>
-          <p class="text-[11px] text-slate-400">If set, shown only on pages displayed in this language instead of the default ad</p>
+          <p class="text-[11px] text-slate-400">Language of the ad creative (label only). Which ad is shown is decided by Country</p>
         </div>
       </div>
 
@@ -463,9 +477,16 @@ function groupFor(p) {
               </select>
             </div>
             <div class="flex flex-col gap-1">
+              <label class="text-xs font-medium text-slate-600">Country</label>
+              <select class="border border-slate-300 rounded-md px-2 py-1.5 text-sm" v-model="editAdCountry">
+                <option value="">General (English fallback)</option>
+                <option v-for="c in AD_COUNTRIES" :key="c.code" :value="c.code">{{ countryFlag(c.code) }} {{ c.name }}</option>
+              </select>
+            </div>
+            <div class="flex flex-col gap-1">
               <label class="text-xs font-medium text-slate-600">Language (optional)</label>
               <select class="border border-slate-300 rounded-md px-2 py-1.5 text-sm" v-model="editAdLocale">
-                <option value="">All languages (default)</option>
+                <option value="">No language</option>
                 <option v-for="l in locales" :key="l" :value="l">{{ localeLabels[l] || l }}</option>
               </select>
             </div>
@@ -543,6 +564,12 @@ function groupFor(p) {
                 {{ findOption(ad)?.ratioLabel || ad.aspectRatio }}
               </span>
               <div class="flex items-center gap-1.5">
+                <span
+                  v-if="ad.country"
+                  class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700"
+                >
+                  {{ countryFlag(ad.country) }} {{ ad.country }}
+                </span>
                 <span
                   v-if="ad.locale"
                   class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700"

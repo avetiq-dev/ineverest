@@ -3,6 +3,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { extractIp, isAdCountryAllowed, isBlacklistedIp, parseRequestMeta } from "../lib/geo.js";
 import { nowYerevanSql } from "../lib/time.js";
 import { detectLocaleFromIp } from "../lib/countryLocale.js";
+import { selectAdRow } from "../lib/adSelect.js";
 
 export const publicRouter = Router();
 
@@ -144,31 +145,10 @@ publicRouter.get("/ads", async (req, res) => {
     if (rows[0]) return res.json(applyLocaleOverride(rows[0], locale));
   }
 
-  let sql = "SELECT * FROM Ad WHERE placement = ? AND active = 1";
-  const params = [placement];
-  if (aspectRatio) {
-    sql += " AND aspectRatio = ?";
-    params.push(aspectRatio);
-  }
-
-  // Prefer an ad targeted at the page's active language; if none exists,
-  // fall back to an English-targeted ad, then to language-agnostic
-  // (locale IS NULL) rows for the same placement. Targeting follows the
-  // displayed locale, not the visitor's country, so an English page always
-  // gets the English ad regardless of where the visitor is from.
-  if (locale) {
-    const [targeted] = await req.db.query(`${sql} AND locale = ? ORDER BY RAND() LIMIT 1`, [...params, locale]);
-    if (targeted[0]) return res.json(applyLocaleOverride(targeted[0], locale));
-  }
-
-  if (locale && locale !== "en") {
-    const [english] = await req.db.query(`${sql} AND locale = ? ORDER BY RAND() LIMIT 1`, [...params, "en"]);
-    if (english[0]) return res.json(applyLocaleOverride(english[0], locale));
-  }
-
-  sql += " AND locale IS NULL ORDER BY RAND() LIMIT 1";
-  const [rows] = await req.db.query(sql, params);
-  res.json(applyLocaleOverride(rows[0], locale) ?? null);
+  // Pick by the visitor's country (dedicated ad -> English general ad ->
+  // general ad); the page language no longer affects which ad is chosen.
+  const row = await selectAdRow(req.db, { placement, aspectRatio, country: parseRequestMeta(ip, "").country });
+  res.json(row ? applyLocaleOverride(row, locale) : null);
 });
 
 publicRouter.get("/ads/:id", async (req, res) => {
