@@ -19,7 +19,7 @@ export function renderHead({ siteUrl, locale, title, description, path, image, t
   const canonical = `${siteUrl}${path}`;
   const absoluteImage = image ? (image.startsWith("http") ? image : `${siteUrl}${image}`) : null;
   return `<!doctype html>
-<html lang="${locale}" class="h-full antialiased">
+<html lang="${locale}" class="dark h-full antialiased">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />

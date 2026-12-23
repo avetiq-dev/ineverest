@@ -2,19 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Base page colors (ported from the old SPA's style.css): without these the
-   body stays white while dark: utilities switch text to light colors. */
+/* Base page colors. The site always uses the dark look (html.dark, see
+   tailwind.config.js darkMode: "class"), whatever the device theme is. */
 :root {
-  --background: #f8fafc;
-  --foreground: #171717;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0b101e;
-    --foreground: #e2e8f0;
-    color-scheme: dark;
-  }
+  --background: #112935;
+  --foreground: #e2e8f0;
+  color-scheme: dark;
 }
 
 body {
