@@ -3,7 +3,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { extractIp, isAdCountryAllowed, isBlacklistedIp, parseRequestMeta } from "../lib/geo.js";
 import { nowYerevanSql } from "../lib/time.js";
 import { detectLocaleFromIp } from "../lib/countryLocale.js";
-import { selectAdRow } from "../lib/adSelect.js";
+import { selectAdRow, withCountryUrl } from "../lib/adSelect.js";
 import { effectiveCountry } from "../lib/testCountry.js";
 
 export const publicRouter = Router();
@@ -158,7 +158,8 @@ publicRouter.get("/ads/:id/alternates", async (req, res) => {
     "SELECT * FROM Ad WHERE placement = ? AND aspectRatio = ? AND active = 1 AND id != ? ORDER BY RAND()",
     [ad.placement, ad.aspectRatio, req.params.id]
   );
-  res.json(rows);
+  const country = effectiveCountry(req, extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress));
+  res.json(rows.map((r) => withCountryUrl(r, country)));
 });
 
 // --- Settings (public read, used by the overlay ad manager) ------------

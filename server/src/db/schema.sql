@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS `Ad` (
   `category` VARCHAR(32) NOT NULL DEFAULT 'casino',
   `country` CHAR(2) DEFAULT NULL,
   `countries` TEXT DEFAULT NULL,
+  `countryUrls` TEXT DEFAULT NULL,
   `locale` VARCHAR(8) DEFAULT NULL,
   `translations` JSON DEFAULT NULL,
   `active` BOOLEAN NOT NULL DEFAULT TRUE,

@@ -15,9 +15,24 @@ export async function selectAdRow(db, { placement, aspectRatio, country }) {
 
   if (country && /^[A-Z]{2}$/.test(country)) {
     const [own] = await db.query(`${sql} AND FIND_IN_SET(?, countries) > 0 ORDER BY RAND() LIMIT 1`, [...params, country]);
-    if (own[0]) return own[0];
+    if (own[0]) return withCountryUrl(own[0], country);
   }
 
   const [first] = await db.query(`${sql} ORDER BY createdAt ASC, id ASC LIMIT 1`, params);
   return first[0] ?? null;
+}
+
+// Returns the ad row with partnerUrl swapped for the per-country destination
+// (Ad.countryUrls) when the ad targets `country` and has a URL set for it;
+// otherwise the row is returned unchanged (default partnerUrl).
+export function withCountryUrl(row, country) {
+  if (!row || !row.countryUrls || !country) return row;
+  const targeted = (row.countries ? row.countries.split(",") : []).includes(country);
+  if (!targeted) return row;
+  try {
+    const url = JSON.parse(row.countryUrls)[country];
+    return url ? { ...row, partnerUrl: url } : row;
+  } catch {
+    return row;
+  }
 }

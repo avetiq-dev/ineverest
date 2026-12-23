@@ -176,7 +176,15 @@ adminRouter.post("/articles/upload", uploadArticleImage.single("image"), async (
 
 adminRouter.get("/ads", async (req, res) => {
   const [rows] = await req.db.query("SELECT * FROM Ad ORDER BY createdAt DESC");
-  res.json(rows.map((r) => ({ ...r, countries: r.countries ? r.countries.split(",") : [] })));
+  res.json(
+    rows.map((r) => {
+      let countryUrls = {};
+      try {
+        countryUrls = r.countryUrls ? JSON.parse(r.countryUrls) : {};
+      } catch {}
+      return { ...r, countries: r.countries ? r.countries.split(",") : [], countryUrls };
+    })
+  );
 });
 
 adminRouter.post("/ads/upload", upload.single("image"), async (req, res) => {
@@ -219,6 +227,30 @@ function normalizeCountries(input) {
   return codes.length ? codes.join(",") : null;
 }
 
+// Ad.countryUrls: JSON map { "MX": "https://..." } of per-country destination
+// URLs (the ad's partnerUrl is the default for countries without one). Same
+// return convention as normalizeCountries: undefined = not provided, false =
+// invalid, null = empty.
+function normalizeCountryUrls(input) {
+  if (input === undefined) return undefined;
+  if (input === null) return null;
+  if (typeof input !== "object" || Array.isArray(input)) return false;
+  const clean = {};
+  for (const [code, url] of Object.entries(input)) {
+    const c = String(code).trim().toUpperCase();
+    const u = typeof url === "string" ? url.trim() : "";
+    if (!u) continue;
+    if (!/^[A-Z]{2}$/.test(c)) return false;
+    try {
+      if (!["http:", "https:"].includes(new URL(u).protocol)) return false;
+    } catch {
+      return false;
+    }
+    clean[c] = u;
+  }
+  return Object.keys(clean).length ? JSON.stringify(clean) : null;
+}
+
 adminRouter.post("/ads", async (req, res) => {
   const {
     imageUrl,
@@ -228,6 +260,7 @@ adminRouter.post("/ads", async (req, res) => {
     category = "casino",
     locale = null,
     countries,
+    countryUrls,
     translations = null,
     active = true,
   } = req.body || {};
@@ -241,6 +274,10 @@ adminRouter.post("/ads", async (req, res) => {
   if (cleanCountries === false) {
     return res.status(400).json({ error: "countries must be a list of 2-letter ISO codes" });
   }
+  const cleanCountryUrls = normalizeCountryUrls(countryUrls);
+  if (cleanCountryUrls === false) {
+    return res.status(400).json({ error: "countryUrls must map 2-letter ISO codes to http(s) URLs" });
+  }
   let cleanTranslations;
   try {
     cleanTranslations = sanitizeTranslations(translations);
@@ -249,8 +286,8 @@ adminRouter.post("/ads", async (req, res) => {
   }
   const id = createId();
   await req.db.query(
-    "INSERT INTO Ad (id, imageUrl, partnerUrl, placement, aspectRatio, category, locale, countries, translations, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    [id, imageUrl, partnerUrl, placement, aspectRatio, category, locale || null, cleanCountries || null, JSON.stringify(cleanTranslations), !!active]
+    "INSERT INTO Ad (id, imageUrl, partnerUrl, placement, aspectRatio, category, locale, countries, countryUrls, translations, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [id, imageUrl, partnerUrl, placement, aspectRatio, category, locale || null, cleanCountries || null, cleanCountryUrls || null, JSON.stringify(cleanTranslations), !!active]
   );
   res.json({ id });
 });
@@ -264,6 +301,7 @@ adminRouter.put("/ads/:id", async (req, res) => {
     category = "casino",
     locale = null,
     countries,
+    countryUrls,
     translations = null,
     active,
   } = req.body || {};
@@ -274,6 +312,10 @@ adminRouter.put("/ads/:id", async (req, res) => {
   if (cleanCountries === false) {
     return res.status(400).json({ error: "countries must be a list of 2-letter ISO codes" });
   }
+  const cleanCountryUrls = normalizeCountryUrls(countryUrls);
+  if (cleanCountryUrls === false) {
+    return res.status(400).json({ error: "countryUrls must map 2-letter ISO codes to http(s) URLs" });
+  }
   let cleanTranslations;
   try {
     cleanTranslations = sanitizeTranslations(translations);
@@ -281,8 +323,8 @@ adminRouter.put("/ads/:id", async (req, res) => {
     return res.status(400).json({ error: err.message });
   }
   await req.db.query(
-    "UPDATE Ad SET imageUrl = ?, partnerUrl = ?, placement = ?, aspectRatio = ?, category = ?, locale = ?, countries = IF(?, ?, countries), translations = ?, active = ? WHERE id = ?",
-    [imageUrl, partnerUrl, placement, aspectRatio, category, locale || null, cleanCountries !== undefined, cleanCountries ?? null, JSON.stringify(cleanTranslations), !!active, req.params.id]
+    "UPDATE Ad SET imageUrl = ?, partnerUrl = ?, placement = ?, aspectRatio = ?, category = ?, locale = ?, countries = IF(?, ?, countries), countryUrls = IF(?, ?, countryUrls), translations = ?, active = ? WHERE id = ?",
+    [imageUrl, partnerUrl, placement, aspectRatio, category, locale || null, cleanCountries !== undefined, cleanCountries ?? null, cleanCountryUrls !== undefined, cleanCountryUrls ?? null, JSON.stringify(cleanTranslations), !!active, req.params.id]
   );
   res.json({ ok: true });
 });

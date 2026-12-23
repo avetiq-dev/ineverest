@@ -89,6 +89,9 @@ const uploading = ref(false);
 // Countries panel on an ad card: which ad is open and the draft selection.
 const countriesOpenId = ref(null);
 const countriesDraft = ref([]);
+// Per-country destination URL drafts: { MX: "https://..." }. Empty = use the
+// ad's default partner URL.
+const countryUrlsDraft = ref({});
 const countriesSaving = ref(false);
 const countriesError = ref("");
 
@@ -99,6 +102,7 @@ function toggleCountries(ad) {
   }
   countriesOpenId.value = ad.id;
   countriesDraft.value = [...(ad.countries || [])];
+  countryUrlsDraft.value = { ...(ad.countryUrls || {}) };
   countriesError.value = "";
 }
 
@@ -106,7 +110,13 @@ async function saveCountries(ad) {
   countriesSaving.value = true;
   countriesError.value = "";
   try {
-    await api.updateAd(ad.id, { ...ad, countries: countriesDraft.value });
+    // Only keep URLs for countries that are still checked.
+    const countryUrls = {};
+    for (const code of countriesDraft.value) {
+      const url = (countryUrlsDraft.value[code] || "").trim();
+      if (url) countryUrls[code] = url;
+    }
+    await api.updateAd(ad.id, { ...ad, countries: countriesDraft.value, countryUrls });
     countriesOpenId.value = null;
     await load();
   } catch (e) {
@@ -433,6 +443,20 @@ function groupFor(p) {
                   <input type="checkbox" :value="c.code" v-model="countriesDraft" class="accent-indigo-600" />
                   <span>{{ countryFlag(c.code) }} {{ c.name }}</span>
                 </label>
+              </div>
+              <div v-if="countriesDraft.length" class="flex flex-col gap-1.5">
+                <span class="text-xs font-medium text-slate-600">Destination URL per country (empty = default URL)</span>
+                <div class="flex flex-col gap-1.5 max-h-56 overflow-y-auto">
+                  <div v-for="code in countriesDraft" :key="code" class="flex items-center gap-2">
+                    <span class="text-xs text-slate-700 w-10 shrink-0">{{ countryFlag(code) }} {{ code }}</span>
+                    <input
+                      v-model="countryUrlsDraft[code]"
+                      type="url"
+                      :placeholder="ad.partnerUrl"
+                      class="flex-1 min-w-0 border border-slate-300 rounded-md px-2 py-1 text-xs"
+                    />
+                  </div>
+                </div>
               </div>
               <p v-if="countriesError" class="text-sm text-red-600">{{ countriesError }}</p>
               <div class="flex items-center gap-3">

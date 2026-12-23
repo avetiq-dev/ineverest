@@ -4,6 +4,7 @@ import { extractIp, parseRequestMeta, isAdCountryAllowed } from "../lib/geo.js";
 import { nowYerevanSql } from "../lib/time.js";
 import { localeForCountry } from "../lib/countryLocale.js";
 import { effectiveCountry } from "../lib/testCountry.js";
+import { withCountryUrl } from "../lib/adSelect.js";
 import { t } from "../lib/i18n.js";
 import { renderHead, renderLayout } from "../views/layout.js";
 import { pickAd } from "../views/ads.js";
@@ -193,7 +194,9 @@ pagesRouter.get("/go/:adId", async (req, res) => {
   const locale = typeof rawLang === "string" && req.tenant.locales.includes(rawLang) ? rawLang : resolveLocale(req).locale;
 
   const [rows] = await req.db.query("SELECT * FROM Ad WHERE id = ? LIMIT 1", [req.params.adId]);
-  const adRow = rows[0] ?? null;
+  const goIp = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
+  // Destination follows the visitor's country (or the ?ccc= test override).
+  const adRow = withCountryUrl(rows[0] ?? null, effectiveCountry(req, goIp));
 
   function isSafeUrl(value) {
     try {
