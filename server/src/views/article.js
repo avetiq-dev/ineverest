@@ -1,15 +1,18 @@
 import { t } from "../lib/i18n.js";
 import { escapeHtml, pickLocaleContent, pickLocaleKey, truncate } from "./util.js";
 import { pickAd, renderInContentAd } from "./ads.js";
+import { renderArticleCard } from "./articleCard.js";
 
-function renderImageOrPlaceholder(src, alt, aspect = "aspect-video") {
+function renderImageOrPlaceholder(src, alt, aspect = "aspect-video", priority = false) {
   if (!src) {
     return `<div class="${aspect} w-full rounded-lg border-2 border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 flex flex-col items-center justify-center gap-1 text-slate-300 dark:text-slate-500">
       <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="M21 15l-5-5L5 21" /></svg>
       <span class="text-[11px] font-medium">No image yet</span>
     </div>`;
   }
-  return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" class="${aspect} w-full rounded-lg object-cover" />`;
+  // Hero image is the LCP element: load it first. Everything else is lazy.
+  const loading = priority ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"';
+  return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" ${loading} class="${aspect} w-full rounded-lg object-cover" />`;
 }
 
 export async function renderArticle({ db, tenant, locale, base, ip, country, adsAllowed, labels, slug }) {
@@ -23,7 +26,7 @@ export async function renderArticle({ db, tenant, locale, base, ip, country, ads
   if (!row) {
     return {
       notFound: true,
-      title: t(locale, "seo_home_title", tenant.defaultLocale),
+      title: `404 — ${t(locale, "no_articles", tenant.defaultLocale)}`,
       description: t(locale, "no_articles", tenant.defaultLocale),
       path: `/article/${slug}`,
       noindex: true,
@@ -49,7 +52,7 @@ export async function renderArticle({ db, tenant, locale, base, ip, country, ads
   parts.push(`<a href="${base}/category/${escapeHtml(row.categorySlug)}" class="text-xs font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-400">${escapeHtml(categoryName)}</a>`);
   parts.push(`<h1 class="text-3xl font-extrabold text-slate-900 dark:text-slate-100 mt-2 mb-3 leading-tight">${escapeHtml(loc.title)}</h1>`);
   parts.push(`<p class="text-sm text-slate-400 dark:text-slate-500 mb-6">${escapeHtml(t(locale, "published_on", defaultLocale))} ${escapeHtml(createdAtDate.toLocaleDateString(locale))}</p>`);
-  if (row.showImages) parts.push(`<div class="mb-8">${renderImageOrPlaceholder(images?.cover, loc.title)}</div>`);
+  if (row.showImages) parts.push(`<div class="mb-8">${renderImageOrPlaceholder(images?.cover, loc.title, "aspect-video", true)}</div>`);
   parts.push(`<p class="text-lg text-slate-700 dark:text-slate-300 leading-relaxed mb-6">${escapeHtml(loc.intro)}</p>`);
 
   if (adsAllowed) parts.push(await adBlock());
@@ -91,6 +94,35 @@ export async function renderArticle({ db, tenant, locale, base, ip, country, ads
   }
 
   if (adsAllowed) parts.push(`<div class="mt-10">${await adBlock()}</div>`);
+
+  // Internal linking: more articles (same category first) help readers and
+  // let crawlers reach every article through regular <a href> links.
+  const [relatedRows] = await db.query(
+    `SELECT a.*, c.slug AS categorySlug, c.translations AS categoryTranslations
+     FROM Article a JOIN Category c ON c.id = a.categoryId
+     WHERE a.published = 1 AND a.id <> ?
+     ORDER BY (a.categoryId = ?) DESC, a.createdAt DESC LIMIT 6`,
+    [row.id, row.categoryId]
+  );
+  const relatedCards = relatedRows
+    .map((r) => {
+      const rc = r.content;
+      const rl = pickLocaleContent(rc, locale, defaultLocale);
+      if (!rl?.title) return "";
+      const catName = r.categoryTranslations[locale]?.name ?? r.categoryTranslations.en?.name ?? r.categoryTranslations[defaultLocale]?.name ?? "";
+      return renderArticleCard({
+        locale,
+        tenant,
+        article: { slug: r.slug, title: rl.title, intro: rl.intro, showImages: !!r.showImages, cover: r.showImages ? rc.images?.cover ?? null : null, createdAt: r.createdAt },
+        categoryName: catName,
+        categorySlug: r.categorySlug,
+        base,
+      });
+    })
+    .join("");
+  if (relatedCards) {
+    parts.push(`<aside class="mt-12"><h2 class="text-xl font-bold text-slate-900 dark:text-slate-100 mb-4"><a href="${base}/category/${escapeHtml(row.categorySlug)}" class="hover:underline">${escapeHtml(categoryName)}</a></h2><div class="grid grid-cols-1 sm:grid-cols-2 gap-6">${relatedCards}</div></aside>`);
+  }
   parts.push(`<div class="mt-8"><a href="${base || "/"}" class="text-indigo-600 dark:text-indigo-400 font-medium hover:underline">&larr; ${escapeHtml(t(locale, "back_home", defaultLocale))}</a></div>`);
 
   async function adBlock() {
@@ -106,6 +138,10 @@ export async function renderArticle({ db, tenant, locale, base, ip, country, ads
     contentLocale,
     availableLocales,
     image: images?.cover ? images.cover : null,
+    imageAlt: loc.title,
+    publishedTime: row.createdAt,
+    modifiedTime: row.updatedAt || row.createdAt,
+    section: categoryName,
     type: "article",
     jsonLd: [
       {

@@ -52,13 +52,22 @@ export async function renderHome({ db, tenant, locale, base, ip, country, adsAll
     description: t(locale, "seo_home_description", tenant.defaultLocale),
     path: "",
     contentLocale: locale,
-    jsonLd: {
-      "@context": "https://schema.org",
-      "@type": "WebSite",
-      name: t(locale, "siteName", tenant.defaultLocale),
-      url: `${tenant.siteUrl}/${locale}`,
-      inLanguage: locale,
-    },
+    jsonLd: [
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        name: t(locale, "siteName", tenant.defaultLocale),
+        url: `${tenant.siteUrl}/${locale}`,
+        inLanguage: locale,
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        name: "InEverest",
+        url: tenant.siteUrl,
+        logo: `${tenant.siteUrl}/android-chrome-512x512.png`,
+      },
+    ],
     bodyHtml,
   };
 }

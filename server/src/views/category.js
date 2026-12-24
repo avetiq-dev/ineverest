@@ -26,7 +26,7 @@ export async function renderCategory({ db, tenant, locale, base, ip, country, ad
   if (!category) {
     return {
       notFound: true,
-      title: t(locale, "seo_home_title", tenant.defaultLocale),
+      title: `404 — ${t(locale, "no_articles", tenant.defaultLocale)}`,
       description: t(locale, "no_articles", tenant.defaultLocale),
       path: `/category/${slug}`,
       noindex: true,
@@ -63,6 +63,33 @@ export async function renderCategory({ db, tenant, locale, base, ip, country, ad
     description: t(locale, "seo_category_description", tenant.defaultLocale).replace("{category}", categoryName),
     path: `/category/${slug}`,
     contentLocale: locale,
+    jsonLd: [
+      {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        name: categoryName,
+        url: `${tenant.siteUrl}/${locale}/category/${slug}`,
+        inLanguage: locale,
+        isPartOf: { "@type": "WebSite", name: "InEverest", url: `${tenant.siteUrl}/${locale}` },
+        mainEntity: {
+          "@type": "ItemList",
+          itemListElement: articles.slice(0, 50).map((a, i) => ({
+            "@type": "ListItem",
+            position: i + 1,
+            url: `${tenant.siteUrl}/${locale}/article/${a.slug}`,
+            name: a.title,
+          })),
+        },
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: t(locale, "nav_home", tenant.defaultLocale), item: `${tenant.siteUrl}/${locale}` },
+          { "@type": "ListItem", position: 2, name: categoryName },
+        ],
+      },
+    ],
     bodyHtml: `<h1 class="text-2xl font-bold text-slate-900 dark:text-slate-100 mb-6">${escapeHtml(categoryName)}</h1>${bodyHtml}`,
   };
 }

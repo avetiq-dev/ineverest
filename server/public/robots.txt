@@ -1,7 +1,9 @@
 User-agent: *
 Allow: /
 Disallow: /admin
+Disallow: /api/
 Disallow: /go/
 Disallow: /set-locale/
+Disallow: /*?ccc=
 
 Sitemap: https://ineverest.net/sitemap.xml

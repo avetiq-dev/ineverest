@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import { escapeHtml } from "./util.js";
 import { t } from "../lib/i18n.js";
 import { renderFixedAd } from "./ads.js";
@@ -5,6 +7,21 @@ import { fbPixelSnippet } from "../lib/fbPixel.js";
 import { alternateLinks, localePath } from "../lib/seo.js";
 
 const SITE_NAME = "InEverest";
+
+// Cache-busting version for /styles.css so it can be cached "immutable".
+let STYLES_VERSION = "1";
+try {
+  STYLES_VERSION = String(Math.floor(fs.statSync(path.resolve(process.cwd(), "public/styles.css")).mtimeMs / 1000));
+} catch {}
+
+// Open Graph wants language_TERRITORY ("es_ES"), not a bare language code.
+const OG_LOCALES = {
+  ru: "ru_RU", en: "en_US", es: "es_ES", pt: "pt_BR", hi: "hi_IN", uz: "uz_UZ", uk: "uk_UA", ky: "ky_KG",
+  tg: "tg_TJ", az: "az_AZ", hy: "hy_AM", ro: "ro_RO", tr: "tr_TR", id: "id_ID", bn: "bn_BD", th: "th_TH",
+  km: "km_KH", si: "si_LK", ur: "ur_PK", ms: "ms_MY", ko: "ko_KR", ja: "ja_JP", vi: "vi_VN", ne: "ne_NP",
+  ar: "ar_AR", zh: "zh_CN",
+};
+const RTL_LOCALES = new Set(["ar", "ur"]);
 const TOP_ANCHOR_HEIGHT_PX = 96;
 const BOTTOM_ANCHOR_HEIGHT_PX = 96;
 
@@ -20,7 +37,7 @@ const FLAGS = {
 // `path` is the language-neutral page path ("" for home, "/article/<slug>"...);
 // `contentLocale` the language the text is in (canonical points at that
 // language's URL), `alternates` the languages the page exists in (hreflang).
-export function renderHead({ siteUrl, locale, title, description, path, contentLocale, alternates, image, type = "website", jsonLd, noindex }) {
+export function renderHead({ siteUrl, locale, title, description, path, contentLocale, alternates, image, imageAlt, type = "website", jsonLd, noindex, publishedTime, modifiedTime, section }) {
   const canonical = `${siteUrl}${localePath(contentLocale || locale, path)}`;
   const hreflangTags = noindex
     ? ""
@@ -31,28 +48,37 @@ export function renderHead({ siteUrl, locale, title, description, path, contentL
     .map((j) => `    <script type="application/ld+json">${JSON.stringify(j).replace(/</g, "\\u003c")}<\/script>\n`)
     .join("");
   const absoluteImage = image ? (image.startsWith("http") ? image : `${siteUrl}${image}`) : null;
+  const docLocale = contentLocale || locale;
+  const fullTitle = title.includes(SITE_NAME) ? title : `${title} | ${SITE_NAME}`;
+  const articleMeta =
+    type === "article"
+      ? `${publishedTime ? `    <meta property="article:published_time" content="${new Date(publishedTime).toISOString()}" />\n` : ""}${
+          modifiedTime ? `    <meta property="article:modified_time" content="${new Date(modifiedTime).toISOString()}" />\n` : ""
+        }${section ? `    <meta property="article:section" content="${escapeHtml(section)}" />\n` : ""}`
+      : "";
   return `<!doctype html>
-<html lang="${contentLocale || locale}" class="dark h-full antialiased">
+<html lang="${docLocale}"${RTL_LOCALES.has(docLocale) ? ' dir="rtl"' : ""} class="dark h-full antialiased">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>${escapeHtml(title)} | ${SITE_NAME}</title>
+    <title>${escapeHtml(fullTitle)}</title>
     <meta name="description" content="${escapeHtml(description)}" />
-    <meta name="robots" content="${noindex ? "noindex, nofollow" : "index, follow"}" />
+    <meta name="robots" content="${noindex ? "noindex, nofollow" : "index, follow, max-image-preview:large, max-snippet:-1"}" />
+    <meta name="theme-color" content="#112935" />
     <link rel="canonical" href="${canonical}" />
 ${hreflangTags}    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/styles.css?v=${STYLES_VERSION}" />
     <meta property="og:site_name" content="${SITE_NAME}" />
-    <meta property="og:locale" content="${escapeHtml((contentLocale || locale).replace("-", "_"))}" />
+    <meta property="og:locale" content="${OG_LOCALES[docLocale] || docLocale}" />
     <meta property="og:type" content="${type}" />
     <meta property="og:title" content="${escapeHtml(title)}" />
     <meta property="og:description" content="${escapeHtml(description)}" />
     <meta property="og:url" content="${canonical}" />
-${absoluteImage ? `    <meta property="og:image" content="${escapeHtml(absoluteImage)}" />\n` : ""}    <meta name="twitter:card" content="${absoluteImage ? "summary_large_image" : "summary"}" />
+${absoluteImage ? `    <meta property="og:image" content="${escapeHtml(absoluteImage)}" />\n    <meta property="og:image:alt" content="${escapeHtml(imageAlt || title)}" />\n` : ""}${articleMeta}    <meta name="twitter:card" content="${absoluteImage ? "summary_large_image" : "summary"}" />
     <meta name="twitter:title" content="${escapeHtml(title)}" />
     <meta name="twitter:description" content="${escapeHtml(description)}" />
 ${absoluteImage ? `    <meta name="twitter:image" content="${escapeHtml(absoluteImage)}" />\n` : ""}${jsonLdBlocks}    <style>

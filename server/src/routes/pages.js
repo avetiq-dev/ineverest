@@ -144,7 +144,11 @@ function sendPage(req, res, ctx, page) {
     contentLocale: page.contentLocale,
     alternates: page.availableLocales ?? req.tenant.locales,
     image: page.image,
+    imageAlt: page.imageAlt,
     type: page.type,
+    publishedTime: page.publishedTime,
+    modifiedTime: page.modifiedTime,
+    section: page.section,
     jsonLd: page.jsonLd,
     noindex: page.noindex,
   });

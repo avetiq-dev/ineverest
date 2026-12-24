@@ -26,7 +26,7 @@ export function renderInContentAd(ad, locale, labels) {
       <div class="flex flex-col gap-1">
         <span class="self-start text-[10px] font-semibold uppercase tracking-widest text-slate-400 dark:text-slate-500">${escapeHtml(labels.ad_placeholder)}</span>
         <a href="${escapeHtml(href)}" onclick="return handleAdClick(event, this.href)" class="block" rel="sponsored noopener noreferrer" target="_blank">
-          <img src="${escapeHtml(ad.imageUrl)}" alt="" onerror="this.closest('[data-adslot]').style.display='none'" class="${sizeClasses} rounded-lg bg-slate-100 object-contain hover:opacity-90 transition-opacity" />
+          <img src="${escapeHtml(ad.imageUrl)}" alt="" onerror="var w=this.closest('[data-adslot]')||this;w.style.display='none'" class="${sizeClasses} rounded-lg bg-slate-100 object-contain hover:opacity-90 transition-opacity" />
         </a>
       </div>`;
   }
@@ -90,7 +90,7 @@ export function renderFixedAd(placement, ad, locale, labels) {
           <label for="${checkboxId}" aria-label="${escapeHtml(labels.ad_close)}" class="absolute -top-2 -right-2 z-10 flex items-center justify-center w-5 h-5 rounded-full bg-slate-800 text-white text-xs leading-none shadow hover:bg-slate-700 cursor-pointer">&times;</label>
           ${label}
           <a href="${escapeHtml(href)}" onclick="return handleAdClick(event, this.href)" rel="sponsored noopener noreferrer" target="_blank" class="block">
-            <img src="${escapeHtml(ad.imageUrl)}" alt="" onerror="document.getElementById('${placement}-wrap').style.display='none'" class="${cfg.imgClassName}" />
+            <img src="${escapeHtml(ad.imageUrl)}" alt="" onerror="var w=document.getElementById('${placement}-wrap')||this;w.style.display='none'" class="${cfg.imgClassName}" />
           </a>
         </div>
       </div>
