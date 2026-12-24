@@ -10,6 +10,7 @@ const groups = [
     title: "Reports",
     links: [
       { to: "/", label: "Dashboard", icon: "M3 13h4v8H3zM10 3h4v18h-4zM17 9h4v12h-4z" },
+      { to: "/quality", label: "Traffic quality", icon: "M12 3l2.5 5.5L20 9.3l-4 4 1 5.7-5-2.8L7 19l1-5.7-4-4 5.5-.8z" },
       { to: "/bots", label: "Bots & crawlers", icon: "M12 2v3M5 9h14a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2zM8.5 14h.01M15.5 14h.01M9 19v2M15 19v2" },
       { to: "/clicks", label: "Ad clicks", icon: "M9 9l10 4-4.5 1.5L13 19zM5 3l1.5 4M2 8l4 1M9 3.5L8 7" },
     ],

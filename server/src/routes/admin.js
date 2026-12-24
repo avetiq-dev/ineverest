@@ -9,6 +9,7 @@ import { tenants, getTenant, defaultTenantKey } from "../tenants.js";
 import { yerevanDateDaysAgoSql, yerevanDateTimeHoursAgoSql } from "../lib/time.js";
 import { compressUploadedImage } from "../lib/imageCompress.js";
 import { reportsRouter } from "./reports.js";
+import { qualityRouter } from "./quality.js";
 
 export const adminRouter = Router();
 
@@ -99,6 +100,7 @@ adminRouter.put("/tenant", requireAuth, (req, res) => {
 
 adminRouter.use(requireAuth);
 adminRouter.use("/reports", reportsRouter);
+adminRouter.use("/reports", qualityRouter);
 
 // --- Categories ------------------------------------------------------------
 

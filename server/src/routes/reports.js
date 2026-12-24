@@ -30,7 +30,7 @@ function addDays(s, n) {
 
 // Resolves ?from=&to= (inclusive days) into SQL bounds + the equally long
 // period right before it, used for "vs previous period" deltas.
-function resolveRange(query) {
+export function resolveRange(query) {
   const today = yerevanDateDaysAgoSql(0);
   let to = DATE_RE.test(query.to || "") ? query.to : today;
   let from = DATE_RE.test(query.from || "") ? query.from : addDays(to, -6);
@@ -69,7 +69,7 @@ function bucketKeys(range) {
 
 const bucketExpr = (range) => (range.hourly ? "DATE_FORMAT(createdAt, '%Y-%m-%d %H:00')" : "DATE_FORMAT(createdAt, '%Y-%m-%d')");
 
-function pct(part, whole) {
+export function pct(part, whole) {
   return whole > 0 ? Math.round((part / whole) * 1000) / 10 : 0;
 }
 
@@ -95,7 +95,7 @@ const SOURCE_RULES = [
   [/(^|\.)linkedin\.com$/, "LinkedIn"],
 ];
 
-function classifyReferrer(referrer, ownHost) {
+export function classifyReferrer(referrer, ownHost) {
   if (!referrer) return "Direct / none";
   let host;
   try {
@@ -109,7 +109,7 @@ function classifyReferrer(referrer, ownHost) {
   return host.replace(/^www\./, "");
 }
 
-function ownHostOf(req) {
+export function ownHostOf(req) {
   const h = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].split(":")[0].toLowerCase();
   return h.replace(/^www\./, "");
 }

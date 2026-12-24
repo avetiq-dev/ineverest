@@ -4,6 +4,7 @@ import { authState, checkAuth } from "./lib/auth.js";
 const routes = [
   { path: "/login", name: "login", component: () => import("./pages/Login.vue"), meta: { public: true } },
   { path: "/", name: "dashboard", component: () => import("./pages/Dashboard.vue") },
+  { path: "/quality", name: "quality", component: () => import("./pages/Quality.vue") },
   { path: "/bots", name: "bots", component: () => import("./pages/Bots.vue") },
   { path: "/clicks", name: "clicks", component: () => import("./pages/Clicks.vue") },
   { path: "/articles", name: "articles", component: () => import("./pages/Articles.vue") },

@@ -80,6 +80,8 @@ CREATE TABLE IF NOT EXISTS `Visit` (
   `botAgent` VARCHAR(64) NULL,
   `botCategory` VARCHAR(16) NULL,
   `userAgent` VARCHAR(512) NULL,
+  `engagedMs` INT NULL,
+  `maxScroll` TINYINT UNSIGNED NULL,
   `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX `idx_visit_visitor` (`visitorId`),
   INDEX `idx_visit_createdAt` (`createdAt`),

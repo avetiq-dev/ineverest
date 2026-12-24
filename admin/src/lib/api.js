@@ -79,6 +79,7 @@ export const api = {
   getClicks: (params = {}) => request(`/clicks?${qs(typeof params === "number" ? { page: params } : params)}`),
   clicksCsvUrl: (params = {}) => `${API_BASE}/admin/clicks/export.csv?${qs(params)}`,
   getOverview: (params = {}) => request(`/reports/overview?${qs(params)}`),
+  getQuality: (params = {}) => request(`/reports/quality?${qs(params)}`),
   getBotsReport: (params = {}) => request(`/reports/bots?${qs(params)}`),
   clearReports: () => request("/reports", { method: "DELETE" }),
 };

@@ -67,11 +67,12 @@ async function loadLayoutContext(req, res) {
   // Ads/language follow the ?ccc= test override when present; stats below
   // keep the real country.
   const country = effectiveCountry(req, ip);
+  const visitId = createId();
   db.query(
     `INSERT INTO Visit (id, visitorId, path, locale, ip, country, browser, os, deviceType, referrer, createdAt,
                         visitorType, botName, botAgent, botCategory, userAgent)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [createId(), visitorId, req.path, locale, ip, realCountry, browser, os, deviceType, req.headers.referer || null, nowYerevanSql(),
+    [visitId, visitorId, req.path, locale, ip, realCountry, browser, os, deviceType, req.headers.referer || null, nowYerevanSql(),
      meta.visitorType, meta.botName, meta.botAgent, meta.botCategory, meta.userAgent]
   ).catch((err) => console.error("track visit failed", err));
 
@@ -123,6 +124,8 @@ async function loadLayoutContext(req, res) {
     ip,
     country,
     adsAllowed,
+    // Only humans report engagement (time on page / scroll depth).
+    visitId: meta.visitorType === "bot" ? null : visitId,
     categoriesById,
     categoriesForNav,
     settings,
@@ -156,6 +159,7 @@ function sendPage(req, res, ctx, page) {
     settings: ctx.settings,
     ads: ctx.ads,
     adsAllowed: ctx.adsAllowed,
+    visitId: ctx.visitId,
     bodyHtml: page.bodyHtml,
     head,
   });

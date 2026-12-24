@@ -203,6 +203,21 @@ publicRouter.post("/track/visit", async (req, res) => {
   res.json({ ok: true });
 });
 
+// Engagement beacon (see public/engage.js): active time on page + max scroll
+// depth for a Visit. Values are clamped and only ever grow, so a forged or
+// repeated beacon cannot lower or wildly inflate a row.
+publicRouter.post("/track/engagement", async (req, res) => {
+  const { id, ms, scroll } = req.body || {};
+  if (typeof id !== "string" || id.length > 64) return res.status(400).json({ error: "invalid id" });
+  const engagedMs = Math.max(0, Math.min(30 * 60 * 1000, Math.round(Number(ms) || 0)));
+  const maxScroll = Math.max(0, Math.min(100, Math.round(Number(scroll) || 0)));
+  await req.db.query(
+    "UPDATE Visit SET engagedMs = GREATEST(COALESCE(engagedMs, 0), ?), maxScroll = GREATEST(COALESCE(maxScroll, 0), ?) WHERE id = ?",
+    [engagedMs, maxScroll, id]
+  );
+  res.status(204).end();
+});
+
 publicRouter.post("/track/click", async (req, res) => {
   const { adId, locale, path, placement, clickId } = req.body || {};
   if (!adId) return res.status(400).json({ error: "adId is required" });

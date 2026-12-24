@@ -13,6 +13,8 @@ import BarList from "../components/BarList.vue";
 import TimeChart from "../components/TimeChart.vue";
 import Donut from "../components/Donut.vue";
 import EmptyState from "../components/EmptyState.vue";
+import ScoreGauge from "../components/ScoreGauge.vue";
+import VerdictBadge from "../components/VerdictBadge.vue";
 
 const data = ref(null);
 const loading = ref(true);
@@ -26,8 +28,24 @@ const TYPES = [
   { key: "bots", label: "Bots" },
 ];
 
+// Traffic-health banner: independent of the main report, fails silently.
+const health = ref(null);
+let healthSeq = 0;
+async function loadHealth() {
+  const mine = ++healthSeq;
+  try {
+    const res = await api.getQuality({ from: range.from, to: range.to });
+    if (mine === healthSeq) health.value = res;
+  } catch {
+    if (mine === healthSeq) health.value = null;
+  }
+}
+const topInsights = computed(() => (health.value?.insights ?? []).filter((i) => i.tone !== "info").slice(0, 3));
+const INSIGHT_DOT = { good: "bg-emerald-500", warn: "bg-amber-500", bad: "bg-rose-500" };
+
 let seq = 0;
 async function load() {
+  loadHealth();
   const mine = ++seq;
   loading.value = true;
   error.value = "";
@@ -130,6 +148,27 @@ const maxHour = computed(() => Math.max(1, ...(data.value?.byHour ?? []).map((h)
     <div v-if="!data && loading" class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 animate-pulse">
       <div v-for="i in 6" :key="i" class="h-24 rounded-xl bg-slate-200"></div>
     </div>
+
+    <a
+      v-if="health && health.kpis.sessions"
+      :href="adminHref('/quality')"
+      class="flex flex-col sm:flex-row sm:items-center gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:border-slate-300 hover:shadow transition"
+    >
+      <div class="flex items-center gap-4">
+        <ScoreGauge :value="health.score.value" :tone="health.score.tone" :size="88" />
+        <div>
+          <p class="text-xs uppercase tracking-wide text-slate-500">Traffic health</p>
+          <VerdictBadge :verdict="health.score" class="mt-1" />
+        </div>
+      </div>
+      <ul class="flex-1 space-y-1.5 min-w-0">
+        <li v-for="(i, idx) in topInsights" :key="idx" class="flex items-start gap-2 text-sm text-slate-700">
+          <span class="mt-1.5 h-2 w-2 rounded-full shrink-0" :class="INSIGHT_DOT[i.tone]"></span>
+          <span class="min-w-0">{{ i.title }}</span>
+        </li>
+      </ul>
+      <span class="text-sm font-medium text-indigo-600 whitespace-nowrap">Full report →</span>
+    </a>
 
     <template v-if="data">
       <div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 transition-opacity" :class="loading ? 'opacity-60' : ''">

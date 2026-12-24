@@ -168,7 +168,7 @@ function renderOverlayShell({ fullPageAd, rewardedAd, settings, locale, labels }
 
 // Wraps page-specific body HTML with the shared header/footer/fixed-ads/
 // overlay chrome that every page carried via LocaleLayout.vue.
-export function renderLayout({ tenant, locale, base, ip, isAuto, pagePath, categories, settings, ads, bodyHtml, head }) {
+export function renderLayout({ tenant, locale, base, ip, isAuto, pagePath, categories, settings, ads, bodyHtml, head, visitId }) {
   const labels = {
     siteName: t(locale, "siteName", tenant.defaultLocale),
     nav_home: t(locale, "nav_home", tenant.defaultLocale),
@@ -193,6 +193,7 @@ export function renderLayout({ tenant, locale, base, ip, isAuto, pagePath, categ
       ${renderFixedAd("right_sidebar", ads.rightAd, locale, labels)}
       ${renderOverlayShell({ fullPageAd: ads.fullPageAd, rewardedAd: ads.rewardedAd, settings, locale, labels })}
     </div>
+    ${visitId ? `<script src="/engage.js" data-visit="${escapeHtml(visitId)}" defer></script>` : ""}
   </body>
 </html>`;
 }
