@@ -183,17 +183,22 @@ publicRouter.get("/settings", async (req, res) => {
 
 publicRouter.post("/track/visit", async (req, res) => {
   const { path, locale, referrer } = req.body || {};
+  const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
+  const meta = parseRequestMeta(ip, req.headers["user-agent"]);
+  const { browser, os, deviceType, country } = meta;
   let visitorId = req.cookies?.visitor_id;
-  if (!visitorId) {
+  if (meta.visitorType === "bot") {
+    visitorId = `bot:${meta.botName}`.slice(0, 64);
+  } else if (!visitorId) {
     visitorId = createId();
     res.cookie("visitor_id", visitorId, { maxAge: 1000 * 60 * 60 * 24 * 365, httpOnly: true, sameSite: "lax" });
   }
-  const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
-  const { browser, os, deviceType, country } = parseRequestMeta(ip, req.headers["user-agent"]);
   await req.db.query(
-    `INSERT INTO Visit (id, visitorId, path, locale, ip, country, browser, os, deviceType, referrer, createdAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [createId(), visitorId, path || "/", resolveLocale(req, locale), ip, country, browser, os, deviceType, referrer || null, nowYerevanSql()]
+    `INSERT INTO Visit (id, visitorId, path, locale, ip, country, browser, os, deviceType, referrer, createdAt,
+                        visitorType, botName, botAgent, botCategory, userAgent)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [createId(), visitorId, path || "/", resolveLocale(req, locale), ip, country, browser, os, deviceType, referrer || null, nowYerevanSql(),
+     meta.visitorType, meta.botName, meta.botAgent, meta.botCategory, meta.userAgent]
   );
   res.json({ ok: true });
 });
@@ -201,18 +206,23 @@ publicRouter.post("/track/visit", async (req, res) => {
 publicRouter.post("/track/click", async (req, res) => {
   const { adId, locale, path, placement, clickId } = req.body || {};
   if (!adId) return res.status(400).json({ error: "adId is required" });
+  const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
+  const meta = parseRequestMeta(ip, req.headers["user-agent"]);
+  const { browser, os, deviceType, country } = meta;
   let visitorId = req.cookies?.visitor_id;
-  if (!visitorId) {
+  if (meta.visitorType === "bot") {
+    visitorId = `bot:${meta.botName}`.slice(0, 64);
+  } else if (!visitorId) {
     visitorId = createId();
     res.cookie("visitor_id", visitorId, { maxAge: 1000 * 60 * 60 * 24 * 365, httpOnly: true, sameSite: "lax" });
   }
-  const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
-  const { browser, os, deviceType, country } = parseRequestMeta(ip, req.headers["user-agent"]);
   const id = clickId || createId();
   await req.db.query(
-    `INSERT INTO AdClick (id, adId, locale, path, placement, visitorId, ip, country, browser, os, deviceType, createdAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, adId, resolveLocale(req, locale), path || "/", placement || null, visitorId, ip, country, browser, os, deviceType, nowYerevanSql()]
+    `INSERT INTO AdClick (id, adId, locale, path, placement, visitorId, ip, country, browser, os, deviceType, createdAt,
+                          visitorType, botName, botAgent, botCategory, userAgent)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, adId, resolveLocale(req, locale), path || "/", placement || null, visitorId, ip, country, browser, os, deviceType, nowYerevanSql(),
+     meta.visitorType, meta.botName, meta.botAgent, meta.botCategory, meta.userAgent]
   );
   res.json({ ok: true, id });
 });

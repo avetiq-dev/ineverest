@@ -1,5 +1,6 @@
 import geoip from "geoip-lite";
 import { UAParser } from "ua-parser-js";
+import { classifyUserAgent } from "./botDetect.js";
 
 export function extractIp(forwardedFor, realIp, remoteAddr) {
   if (forwardedFor) return forwardedFor.split(",")[0].trim();
@@ -14,7 +15,18 @@ export function parseRequestMeta(ip, userAgent) {
   const deviceType = parser.getDevice().type || "desktop";
   const geo = geoip.lookup(ip);
   const country = geo?.country || "Unknown";
-  return { browser, os, deviceType, country };
+  const bot = classifyUserAgent(userAgent);
+  return {
+    browser,
+    os,
+    deviceType,
+    country,
+    visitorType: bot.type,
+    botName: bot.name,
+    botAgent: bot.agent,
+    botCategory: bot.category,
+    userAgent: String(userAgent || "").slice(0, 512) || null,
+  };
 }
 
 // Setting.blacklistedIps is one IP per line (entered via the admin UI).

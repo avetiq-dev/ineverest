@@ -8,6 +8,7 @@ import { createSessionToken, checkCredentials, SESSION_COOKIE_NAME } from "../li
 import { tenants, getTenant, defaultTenantKey } from "../tenants.js";
 import { yerevanDateDaysAgoSql, yerevanDateTimeHoursAgoSql } from "../lib/time.js";
 import { compressUploadedImage } from "../lib/imageCompress.js";
+import { reportsRouter } from "./reports.js";
 
 export const adminRouter = Router();
 
@@ -97,6 +98,7 @@ adminRouter.put("/tenant", requireAuth, (req, res) => {
 });
 
 adminRouter.use(requireAuth);
+adminRouter.use("/reports", reportsRouter);
 
 // --- Categories ------------------------------------------------------------
 
@@ -519,17 +521,73 @@ adminRouter.delete("/reports", async (req, res) => {
   res.json({ ok: true });
 });
 
+// Filters shared by the clicks list and its CSV export.
+function clickFilters(query) {
+  const where = [];
+  const params = [];
+  const dateRe = /^\d{4}-\d{2}-\d{2}$/;
+  if (dateRe.test(query.from || "")) {
+    where.push("ac.createdAt >= ?");
+    params.push(`${query.from} 00:00:00`);
+  }
+  if (dateRe.test(query.to || "")) {
+    where.push("ac.createdAt < DATE_ADD(?, INTERVAL 1 DAY)");
+    params.push(`${query.to} 00:00:00`);
+  }
+  if (query.adId) {
+    where.push("ac.adId = ?");
+    params.push(String(query.adId));
+  }
+  if (/^[A-Za-z]{2}$/.test(query.country || "")) {
+    where.push("ac.country = ?");
+    params.push(String(query.country).toUpperCase());
+  }
+  if (query.type === "humans") where.push("(ac.visitorType IS NULL OR ac.visitorType = 'human')");
+  else if (query.type === "bots") where.push("ac.visitorType = 'bot'");
+  return { sql: where.length ? `WHERE ${where.join(" AND ")}` : "", params };
+}
+
 adminRouter.get("/clicks", async (req, res) => {
   const page = Math.max(1, Number(req.query.page) || 1);
   const pageSize = 50;
-  const [[{ total }]] = await req.db.query("SELECT COUNT(*) AS total FROM AdClick");
+  const f = clickFilters(req.query);
+  const [[{ total }]] = await req.db.query(`SELECT COUNT(*) AS total FROM AdClick ac ${f.sql}`, f.params);
   const [rows] = await req.db.query(
     `SELECT ac.*, a.imageUrl, a.partnerUrl, a.placement AS adPlacement,
             DATE_FORMAT(ac.createdAt, '%Y-%m-%d %H:%i:%s') AS createdAt
      FROM AdClick ac
      LEFT JOIN Ad a ON a.id = ac.adId
+     ${f.sql}
      ORDER BY ac.createdAt DESC LIMIT ? OFFSET ?`,
-    [pageSize, (page - 1) * pageSize]
+    [...f.params, pageSize, (page - 1) * pageSize]
   );
-  res.json({ rows, total, page, pageSize });
+  const [countries] = await req.db.query(
+    "SELECT DISTINCT country FROM AdClick WHERE country IS NOT NULL AND country <> '' ORDER BY country"
+  );
+  res.json({ rows, total, page, pageSize, countries: countries.map((c) => c.country) });
+});
+
+function csvCell(v) {
+  if (v === null || v === undefined) return "";
+  let s = String(v);
+  // Neutralise spreadsheet formula injection from attacker-controlled fields (User-Agent etc.).
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+adminRouter.get("/clicks/export.csv", async (req, res) => {
+  const f = clickFilters(req.query);
+  const [rows] = await req.db.query(
+    `SELECT DATE_FORMAT(ac.createdAt, '%Y-%m-%d %H:%i:%s') AS createdAt, ac.adId, a.placement AS adPlacement, ac.country,
+            ac.locale, ac.path, ac.browser, ac.os, ac.deviceType, ac.ip, COALESCE(ac.visitorType,'human') AS visitorType,
+            ac.botName, ac.botAgent, ac.escapeOutcome, ac.userAgent
+     FROM AdClick ac LEFT JOIN Ad a ON a.id = ac.adId
+     ${f.sql} ORDER BY ac.createdAt DESC LIMIT 50000`,
+    f.params
+  );
+  const cols = ["createdAt", "adId", "adPlacement", "country", "locale", "path", "browser", "os", "deviceType", "ip", "visitorType", "botName", "botAgent", "escapeOutcome", "userAgent"];
+  const out = [cols.join(","), ...rows.map((r) => cols.map((c) => csvCell(r[c])).join(","))].join("\n");
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", 'attachment; filename="ad-clicks.csv"');
+  res.send("\ufeff" + out);
 });

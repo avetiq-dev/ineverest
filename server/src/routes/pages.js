@@ -59,15 +59,20 @@ async function loadLayoutContext(req, res) {
   const db = req.db;
   const tenant = req.tenant;
 
-  const visitorId = ensureVisitorId(req, res);
-  const { browser, os, deviceType, country: realCountry } = parseRequestMeta(ip, req.headers["user-agent"]);
+  const meta = parseRequestMeta(ip, req.headers["user-agent"]);
+  const { browser, os, deviceType, country: realCountry } = meta;
+  // Bots get no cookie (and would all look like new visitors): they share one
+  // stable id per crawler so "unique visitors" stays a human metric.
+  const visitorId = meta.visitorType === "bot" ? `bot:${meta.botName}`.slice(0, 64) : ensureVisitorId(req, res);
   // Ads/language follow the ?ccc= test override when present; stats below
   // keep the real country.
   const country = effectiveCountry(req, ip);
   db.query(
-    `INSERT INTO Visit (id, visitorId, path, locale, ip, country, browser, os, deviceType, referrer, createdAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [createId(), visitorId, req.path, locale, ip, realCountry, browser, os, deviceType, req.headers.referer || null, nowYerevanSql()]
+    `INSERT INTO Visit (id, visitorId, path, locale, ip, country, browser, os, deviceType, referrer, createdAt,
+                        visitorType, botName, botAgent, botCategory, userAgent)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [createId(), visitorId, req.path, locale, ip, realCountry, browser, os, deviceType, req.headers.referer || null, nowYerevanSql(),
+     meta.visitorType, meta.botName, meta.botAgent, meta.botCategory, meta.userAgent]
   ).catch((err) => console.error("track visit failed", err));
 
   const [categoryRows] = await db.query("SELECT id, slug, translations FROM Category ORDER BY createdAt ASC");
@@ -244,13 +249,16 @@ pagesRouter.get("/go/:adId", async (req, res) => {
   const alreadyTracked = req.query.tracked === "1";
   if (!alreadyTracked) {
     const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
-    const { browser, os, deviceType, country } = parseRequestMeta(ip, req.headers["user-agent"]);
-    const visitorId = ensureVisitorId(req, res);
+    const meta = parseRequestMeta(ip, req.headers["user-agent"]);
+    const { browser, os, deviceType, country } = meta;
+    const visitorId = meta.visitorType === "bot" ? `bot:${meta.botName}`.slice(0, 64) : ensureVisitorId(req, res);
     req.db
       .query(
-        `INSERT INTO AdClick (id, adId, locale, path, placement, visitorId, ip, country, browser, os, deviceType, createdAt)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [createId(), adRow.id, locale, req.path, adRow.placement, visitorId, ip, country, browser, os, deviceType, nowYerevanSql()]
+        `INSERT INTO AdClick (id, adId, locale, path, placement, visitorId, ip, country, browser, os, deviceType, createdAt,
+                              visitorType, botName, botAgent, botCategory, userAgent)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [createId(), adRow.id, locale, req.path, adRow.placement, visitorId, ip, country, browser, os, deviceType, nowYerevanSql(),
+         meta.visitorType, meta.botName, meta.botAgent, meta.botCategory, meta.userAgent]
       )
       .catch((err) => console.error("track click failed", err));
   }

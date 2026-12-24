@@ -53,9 +53,15 @@ CREATE TABLE IF NOT EXISTS `AdClick` (
   `deviceType` VARCHAR(32),
   `inApp` BOOLEAN NOT NULL DEFAULT FALSE,
   `escapeOutcome` VARCHAR(16),
+  `visitorType` VARCHAR(8) NULL,
+  `botName` VARCHAR(64) NULL,
+  `botAgent` VARCHAR(64) NULL,
+  `botCategory` VARCHAR(16) NULL,
+  `userAgent` VARCHAR(512) NULL,
   `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX `idx_adclick_ad` (`adId`),
-  INDEX `idx_adclick_createdAt` (`createdAt`)
+  INDEX `idx_adclick_createdAt` (`createdAt`),
+  INDEX `idx_adclick_type_createdAt` (`visitorType`, `createdAt`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS `Visit` (
@@ -69,9 +75,15 @@ CREATE TABLE IF NOT EXISTS `Visit` (
   `os` VARCHAR(64),
   `deviceType` VARCHAR(32),
   `referrer` VARCHAR(1024),
+  `visitorType` VARCHAR(8) NULL,
+  `botName` VARCHAR(64) NULL,
+  `botAgent` VARCHAR(64) NULL,
+  `botCategory` VARCHAR(16) NULL,
+  `userAgent` VARCHAR(512) NULL,
   `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX `idx_visit_visitor` (`visitorId`),
-  INDEX `idx_visit_createdAt` (`createdAt`)
+  INDEX `idx_visit_createdAt` (`createdAt`),
+  INDEX `idx_visit_type_createdAt` (`visitorType`, `createdAt`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS `Setting` (

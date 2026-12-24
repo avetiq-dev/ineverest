@@ -34,6 +34,12 @@ async function request(path, { method = "GET", body, headers } = {}) {
   return data;
 }
 
+function qs(params) {
+  const u = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== "") u.set(k, v);
+  return u.toString();
+}
+
 export const api = {
   login: (username, password) => request("/login", { method: "POST", body: { username, password } }),
   logout: () => request("/logout", { method: "POST" }),
@@ -70,6 +76,9 @@ export const api = {
   updateSettings: (payload) => request("/settings", { method: "PUT", body: payload }),
 
   getStats: () => request("/stats"),
-  getClicks: (page = 1) => request(`/clicks?page=${page}`),
+  getClicks: (params = {}) => request(`/clicks?${qs(typeof params === "number" ? { page: params } : params)}`),
+  clicksCsvUrl: (params = {}) => `${API_BASE}/admin/clicks/export.csv?${qs(params)}`,
+  getOverview: (params = {}) => request(`/reports/overview?${qs(params)}`),
+  getBotsReport: (params = {}) => request(`/reports/bots?${qs(params)}`),
   clearReports: () => request("/reports", { method: "DELETE" }),
 };
