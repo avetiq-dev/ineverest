@@ -21,9 +21,19 @@ function toSummary(row, locale, defaultLocale) {
   };
 }
 
-export async function renderCategory({ db, tenant, locale, ip, country, adsAllowed, labels, slug, categoriesById }) {
+export async function renderCategory({ db, tenant, locale, base, ip, country, adsAllowed, labels, slug, categoriesById }) {
   const category = Object.values(categoriesById).find((c) => c.slug === slug);
-  const categoryName = category?.name ?? slug;
+  if (!category) {
+    return {
+      notFound: true,
+      title: t(locale, "seo_home_title", tenant.defaultLocale),
+      description: t(locale, "no_articles", tenant.defaultLocale),
+      path: `/category/${slug}`,
+      noindex: true,
+      bodyHtml: `<p class="text-center text-slate-500 dark:text-slate-400 py-20">${escapeHtml(t(locale, "no_articles", tenant.defaultLocale))}</p>`,
+    };
+  }
+  const categoryName = category.name;
 
   const [articleRows] = await db.query(
     `SELECT a.* FROM Article a JOIN Category c ON c.id = a.categoryId WHERE a.published = 1 AND c.slug = ? ORDER BY a.createdAt DESC`,
@@ -38,7 +48,7 @@ export async function renderCategory({ db, tenant, locale, ip, country, adsAllow
     const cards = [];
     for (let i = 0; i < articles.length; i++) {
       const a = articles[i];
-      cards.push(renderArticleCard({ locale, tenant, article: a, categoryName, categorySlug: slug }));
+      cards.push(renderArticleCard({ locale, tenant, article: a, categoryName, categorySlug: slug, base }));
       if ((i + 1) % 4 === 0) {
         if (!adsAllowed) continue;
         const ad = await pickAd(db, ip, "in_content", "banner_wide", country);
@@ -52,6 +62,7 @@ export async function renderCategory({ db, tenant, locale, ip, country, adsAllow
     title: categoryName,
     description: t(locale, "seo_category_description", tenant.defaultLocale).replace("{category}", categoryName),
     path: `/category/${slug}`,
+    contentLocale: locale,
     bodyHtml: `<h1 class="text-2xl font-bold text-slate-900 dark:text-slate-100 mb-6">${escapeHtml(categoryName)}</h1>${bodyHtml}`,
   };
 }

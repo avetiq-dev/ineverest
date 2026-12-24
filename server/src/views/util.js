@@ -11,7 +11,7 @@ export function escapeAttr(str) {
   return escapeHtml(str);
 }
 
-export function truncate(str, maxLen = 200) {
+export function truncate(str, maxLen = 155) {
   const clean = String(str ?? "").replace(/\s+/g, " ").trim();
   if (clean.length <= maxLen) return clean;
   return `${clean.slice(0, clean.lastIndexOf(" ", maxLen))}…`;
@@ -26,9 +26,13 @@ export function adHref(adId, locale) {
 // translation isn't an absent key - it's a `title: ""`. Falls back through
 // locale -> English -> tenant default -> any locale that actually has
 // content, so untranslated articles/categories still render.
-export function pickLocaleContent(content, locale, defaultLocale) {
+export function pickLocaleKey(content, locale, defaultLocale) {
   const hasTitle = (l) => content[l]?.title?.trim();
   const candidates = [locale, "en", defaultLocale, ...Object.keys(content).filter((k) => k !== "images")];
-  const found = candidates.find(hasTitle);
+  return candidates.find(hasTitle) ?? null;
+}
+
+export function pickLocaleContent(content, locale, defaultLocale) {
+  const found = pickLocaleKey(content, locale, defaultLocale);
   return found ? content[found] : content[defaultLocale] ?? {};
 }

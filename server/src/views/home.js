@@ -23,7 +23,7 @@ function toSummary(row, locale, defaultLocale) {
   };
 }
 
-export async function renderHome({ db, tenant, locale, ip, country, adsAllowed, labels, categoriesById }) {
+export async function renderHome({ db, tenant, locale, base, ip, country, adsAllowed, labels, categoriesById }) {
   const [articleRows] = await db.query(
     `SELECT a.* FROM Article a JOIN Category c ON c.id = a.categoryId WHERE a.published = 1 ORDER BY a.createdAt DESC`
   );
@@ -37,7 +37,7 @@ export async function renderHome({ db, tenant, locale, ip, country, adsAllowed, 
     for (let i = 0; i < articles.length; i++) {
       const a = articles[i];
       const cat = categoriesById[a.categoryId] || { slug: "", name: "" };
-      cards.push(renderArticleCard({ locale, tenant, article: a, categoryName: cat.name, categorySlug: cat.slug }));
+      cards.push(renderArticleCard({ locale, tenant, article: a, categoryName: cat.name, categorySlug: cat.slug, base }));
       if ((i + 1) % 4 === 0) {
         if (!adsAllowed) continue;
         const ad = await pickAd(db, ip, "in_content", "banner_wide", country);
@@ -51,11 +51,13 @@ export async function renderHome({ db, tenant, locale, ip, country, adsAllowed, 
     title: t(locale, "seo_home_title", tenant.defaultLocale),
     description: t(locale, "seo_home_description", tenant.defaultLocale),
     path: "",
+    contentLocale: locale,
     jsonLd: {
       "@context": "https://schema.org",
       "@type": "WebSite",
       name: t(locale, "siteName", tenant.defaultLocale),
-      url: tenant.siteUrl,
+      url: `${tenant.siteUrl}/${locale}`,
+      inLanguage: locale,
     },
     bodyHtml,
   };

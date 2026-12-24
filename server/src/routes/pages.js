@@ -19,7 +19,21 @@ export const pagesRouter = Router();
 const LOCALE_COOKIE = "locale";
 const YEAR_MS = 1000 * 60 * 60 * 24 * 365;
 
+// Language-specific URLs: /es, /es/article/<slug>, ... Strip the prefix so the
+// normal routes below match, and remember the explicit language. Anything that
+// is not a known tenant locale (/admin, /go, /api, ...) is left alone.
+pagesRouter.use((req, res, next) => {
+  const m = /^\/([a-z]{2})(?=\/|\?|$)/.exec(req.url);
+  if (m && req.tenant.locales.includes(m[1])) {
+    req.forcedLocale = m[1];
+    const rest = req.url.slice(3);
+    req.url = rest.startsWith("/") ? rest : `/${rest}`;
+  }
+  next();
+});
+
 function resolveLocale(req) {
+  if (req.forcedLocale) return { locale: req.forcedLocale, isAuto: false };
   const cookieLocale = req.cookies?.[LOCALE_COOKIE];
   if (cookieLocale && req.tenant.locales.includes(cookieLocale)) return { locale: cookieLocale, isAuto: false };
   const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
@@ -97,6 +111,9 @@ async function loadLayoutContext(req, res) {
   return {
     locale,
     isAuto,
+    // Internal links always carry the language prefix so each language is
+    // crawlable at its own URL (also for visitors that arrived unprefixed).
+    base: `/${locale}`,
     ip,
     country,
     adsAllowed,
@@ -115,6 +132,8 @@ function sendPage(req, res, ctx, page) {
     title: page.title,
     description: page.description,
     path: page.path,
+    contentLocale: page.contentLocale,
+    alternates: page.availableLocales ?? req.tenant.locales,
     image: page.image,
     type: page.type,
     jsonLd: page.jsonLd,
@@ -123,9 +142,10 @@ function sendPage(req, res, ctx, page) {
   const html = renderLayout({
     tenant: req.tenant,
     locale: ctx.locale,
+    base: ctx.base,
     ip: ctx.ip,
     isAuto: ctx.isAuto,
-    returnPath: req.originalUrl,
+    pagePath: req.path,
     categories: ctx.categoriesForNav,
     settings: ctx.settings,
     ads: ctx.ads,
@@ -138,7 +158,7 @@ function sendPage(req, res, ctx, page) {
 
 pagesRouter.get("/", async (req, res) => {
   const ctx = await loadLayoutContext(req, res);
-  const page = await renderHome({ db: req.db, tenant: req.tenant, locale: ctx.locale, ip: ctx.ip, country: ctx.country, adsAllowed: ctx.adsAllowed, labels: ctx.labels, categoriesById: ctx.categoriesById });
+  const page = await renderHome({ db: req.db, tenant: req.tenant, locale: ctx.locale, base: ctx.base, ip: ctx.ip, country: ctx.country, adsAllowed: ctx.adsAllowed, labels: ctx.labels, categoriesById: ctx.categoriesById });
   sendPage(req, res, ctx, page);
 });
 
@@ -148,6 +168,7 @@ pagesRouter.get("/category/:slug", async (req, res) => {
     db: req.db,
     tenant: req.tenant,
     locale: ctx.locale,
+    base: ctx.base,
     ip: ctx.ip,
     country: ctx.country,
     adsAllowed: ctx.adsAllowed,
@@ -160,7 +181,14 @@ pagesRouter.get("/category/:slug", async (req, res) => {
 
 pagesRouter.get("/article/:slug", async (req, res) => {
   const ctx = await loadLayoutContext(req, res);
-  const page = await renderArticle({ db: req.db, tenant: req.tenant, locale: ctx.locale, ip: ctx.ip, country: ctx.country, adsAllowed: ctx.adsAllowed, labels: ctx.labels, slug: req.params.slug });
+  const page = await renderArticle({ db: req.db, tenant: req.tenant, locale: ctx.locale, base: ctx.base, ip: ctx.ip, country: ctx.country, adsAllowed: ctx.adsAllowed, labels: ctx.labels, slug: req.params.slug });
+  // Explicit-language URL for a language the article has no text in: send the
+  // visitor (and crawlers) to the language that really has it instead of
+  // serving the same text under another language's URL.
+  if (req.forcedLocale && !page.notFound && page.contentLocale && page.contentLocale !== ctx.locale) {
+    res.redirect(302, `/${page.contentLocale}/article/${encodeURIComponent(req.params.slug)}`);
+    return;
+  }
   sendPage(req, res, ctx, page);
 });
 

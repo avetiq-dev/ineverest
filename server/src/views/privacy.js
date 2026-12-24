@@ -19,6 +19,7 @@ export function renderPrivacy({ tenant, locale }) {
     title: content.title,
     description: t(locale, "seo_privacy_description", tenant.defaultLocale),
     path: "/privacy",
+    contentLocale: locale,
     bodyHtml: `
       <div class="max-w-2xl mx-auto">
         <h1 class="text-2xl font-bold text-slate-900 dark:text-slate-100 mb-2">${escapeHtml(content.title)}</h1>

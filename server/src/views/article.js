@@ -1,5 +1,5 @@
 import { t } from "../lib/i18n.js";
-import { escapeHtml, pickLocaleContent, truncate } from "./util.js";
+import { escapeHtml, pickLocaleContent, pickLocaleKey, truncate } from "./util.js";
 import { pickAd, renderInContentAd } from "./ads.js";
 
 function renderImageOrPlaceholder(src, alt, aspect = "aspect-video") {
@@ -12,7 +12,7 @@ function renderImageOrPlaceholder(src, alt, aspect = "aspect-video") {
   return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" class="${aspect} w-full rounded-lg object-cover" />`;
 }
 
-export async function renderArticle({ db, tenant, locale, ip, country, adsAllowed, labels, slug }) {
+export async function renderArticle({ db, tenant, locale, base, ip, country, adsAllowed, labels, slug }) {
   const [rows] = await db.query(
     `SELECT a.*, c.slug AS categorySlug, c.translations AS categoryTranslations
      FROM Article a JOIN Category c ON c.id = a.categoryId
@@ -34,6 +34,10 @@ export async function renderArticle({ db, tenant, locale, ip, country, adsAllowe
   const content = row.content;
   const defaultLocale = tenant.defaultLocale;
   const loc = pickLocaleContent(content, locale, defaultLocale);
+  // Language the text really is in (falls back when `locale` has no
+  // translation), and every language this article has real text for.
+  const contentLocale = pickLocaleKey(content, locale, defaultLocale) ?? defaultLocale;
+  const availableLocales = tenant.locales.filter((l) => content[l]?.title?.trim());
   const categoryName =
     row.categoryTranslations[locale]?.name ?? row.categoryTranslations.en?.name ?? row.categoryTranslations[defaultLocale]?.name;
   const images = row.showImages ? content.images ?? null : null;
@@ -42,7 +46,7 @@ export async function renderArticle({ db, tenant, locale, ip, country, adsAllowe
   const createdAtDate = new Date(row.createdAt);
 
   const parts = [];
-  parts.push(`<a href="/category/${escapeHtml(row.categorySlug)}" class="text-xs font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-400">${escapeHtml(categoryName)}</a>`);
+  parts.push(`<a href="${base}/category/${escapeHtml(row.categorySlug)}" class="text-xs font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-400">${escapeHtml(categoryName)}</a>`);
   parts.push(`<h1 class="text-3xl font-extrabold text-slate-900 dark:text-slate-100 mt-2 mb-3 leading-tight">${escapeHtml(loc.title)}</h1>`);
   parts.push(`<p class="text-sm text-slate-400 dark:text-slate-500 mb-6">${escapeHtml(t(locale, "published_on", defaultLocale))} ${escapeHtml(createdAtDate.toLocaleDateString(locale))}</p>`);
   if (row.showImages) parts.push(`<div class="mb-8">${renderImageOrPlaceholder(images?.cover, loc.title)}</div>`);
@@ -87,7 +91,7 @@ export async function renderArticle({ db, tenant, locale, ip, country, adsAllowe
   }
 
   if (adsAllowed) parts.push(`<div class="mt-10">${await adBlock()}</div>`);
-  parts.push(`<div class="mt-8"><a href="/" class="text-indigo-600 dark:text-indigo-400 font-medium hover:underline">&larr; ${escapeHtml(t(locale, "back_home", defaultLocale))}</a></div>`);
+  parts.push(`<div class="mt-8"><a href="${base || "/"}" class="text-indigo-600 dark:text-indigo-400 font-medium hover:underline">&larr; ${escapeHtml(t(locale, "back_home", defaultLocale))}</a></div>`);
 
   async function adBlock() {
     if (!adsAllowed) return "";
@@ -99,19 +103,35 @@ export async function renderArticle({ db, tenant, locale, ip, country, adsAllowe
     title: loc.title,
     description: truncate(loc.intro),
     path: `/article/${slug}`,
+    contentLocale,
+    availableLocales,
     image: images?.cover ? images.cover : null,
     type: "article",
-    jsonLd: {
-      "@context": "https://schema.org",
-      "@type": "Article",
-      headline: loc.title,
-      description: loc.intro,
-      image: images?.cover ? [`${tenant.siteUrl}${images.cover}`] : undefined,
-      datePublished: row.createdAt,
-      mainEntityOfPage: `${tenant.siteUrl}/article/${slug}`,
-      author: { "@type": "Organization", name: "InEverest" },
-      publisher: { "@type": "Organization", name: "InEverest" },
-    },
+    jsonLd: [
+      {
+        "@context": "https://schema.org",
+        "@type": "Article",
+        headline: loc.title,
+        description: loc.intro,
+        inLanguage: contentLocale,
+        image: images?.cover ? [images.cover.startsWith("http") ? images.cover : `${tenant.siteUrl}${images.cover}`] : undefined,
+        datePublished: row.createdAt,
+        dateModified: row.updatedAt || row.createdAt,
+        mainEntityOfPage: `${tenant.siteUrl}/${contentLocale}/article/${slug}`,
+        articleSection: categoryName,
+        author: { "@type": "Organization", name: "InEverest" },
+        publisher: { "@type": "Organization", name: "InEverest", logo: { "@type": "ImageObject", url: `${tenant.siteUrl}/android-chrome-512x512.png` } },
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: t(locale, "nav_home", defaultLocale), item: `${tenant.siteUrl}/${contentLocale}` },
+          { "@type": "ListItem", position: 2, name: categoryName, item: `${tenant.siteUrl}/${contentLocale}/category/${row.categorySlug}` },
+          { "@type": "ListItem", position: 3, name: loc.title },
+        ],
+      },
+    ],
     bodyHtml: `<article class="max-w-3xl mx-auto">${parts.join("")}</article>`,
   };
 }

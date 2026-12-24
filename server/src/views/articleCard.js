@@ -11,24 +11,24 @@ function renderImageOrPlaceholder(src, alt, aspect = "aspect-[16/10]") {
   return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" class="${aspect} w-full rounded-lg object-cover" />`;
 }
 
-export function renderArticleCard({ locale, tenant, article, categoryName, categorySlug }) {
+export function renderArticleCard({ locale, tenant, article, categoryName, categorySlug, base = "" }) {
   const createdAtDate = new Date(article.createdAt);
   const dateStr = createdAtDate.toLocaleDateString(locale);
   const imageBlock = article.showImages
-    ? `<a href="/article/${escapeHtml(article.slug)}">${renderImageOrPlaceholder(article.cover, article.title)}</a>`
+    ? `<a href="${base}/article/${escapeHtml(article.slug)}">${renderImageOrPlaceholder(article.cover, article.title)}</a>`
     : "";
   return `
     <article class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md transition-shadow overflow-hidden flex flex-col">
       ${imageBlock}
       <div class="p-5 flex flex-col gap-2 flex-1">
-        <a href="/category/${escapeHtml(categorySlug)}" class="text-xs font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-400 w-fit">${escapeHtml(categoryName)}</a>
-        <a href="/article/${escapeHtml(article.slug)}">
+        <a href="${base}/category/${escapeHtml(categorySlug)}" class="text-xs font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-400 w-fit">${escapeHtml(categoryName)}</a>
+        <a href="${base}/article/${escapeHtml(article.slug)}">
           <h2 class="text-lg font-bold text-slate-900 dark:text-slate-100 hover:text-indigo-700 dark:hover:text-indigo-400 leading-snug">${escapeHtml(article.title)}</h2>
         </a>
         <p class="text-sm text-slate-600 dark:text-slate-400 line-clamp-3 flex-1">${escapeHtml(article.intro)}</p>
         <div class="flex items-center justify-between pt-2 text-xs text-slate-400 dark:text-slate-500">
           <span>${escapeHtml(t(locale, "published_on", tenant.defaultLocale))} ${escapeHtml(dateStr)}</span>
-          <a href="/article/${escapeHtml(article.slug)}" class="text-indigo-600 dark:text-indigo-400 font-medium hover:underline">${escapeHtml(t(locale, "read_more", tenant.defaultLocale))} &rarr;</a>
+          <a href="${base}/article/${escapeHtml(article.slug)}" class="text-indigo-600 dark:text-indigo-400 font-medium hover:underline">${escapeHtml(t(locale, "read_more", tenant.defaultLocale))} &rarr;</a>
         </div>
       </div>
     </article>`;
