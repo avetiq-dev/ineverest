@@ -111,9 +111,10 @@ async function loadLayoutContext(req, res) {
   return {
     locale,
     isAuto,
-    // Internal links always carry the language prefix so each language is
-    // crawlable at its own URL (also for visitors that arrived unprefixed).
-    base: `/${locale}`,
+    // Explicit-language URL (/es/...): links keep the prefix. Unprefixed URL:
+    // links stay unprefixed so the geo/cookie auto-detection keeps applying
+    // on every page of the visit.
+    base: req.forcedLocale ? `/${locale}` : "",
     ip,
     country,
     adsAllowed,
