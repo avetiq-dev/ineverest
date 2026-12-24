@@ -1,4 +1,4 @@
-import geoip from "geoip-lite";
+import { lookupCountry } from "./geo.js";
 
 // ISO 3166-1 alpha-2 country -> site locale. Several countries share a
 // language (e.g. the Spanish-speaking countries all map to "es"), so this is
@@ -97,6 +97,6 @@ export function localeForCountry(countryCode, supportedLocales, fallback = "en")
 }
 
 export function detectLocaleFromIp(ip, supportedLocales, fallback = "en") {
-  const country = geoip.lookup(ip)?.country;
+  const country = lookupCountry(ip);
   return localeForCountry(country, supportedLocales, fallback);
 }

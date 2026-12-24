@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { extractIp } from "../lib/geo.js";
+import { clientIp } from "../lib/geo.js";
 import { detectLocaleFromIp } from "../lib/countryLocale.js";
 
 export const prerenderRouter = Router();
@@ -264,7 +264,7 @@ ${image ? `    <meta name="twitter:image" content="${escapeHtml(image)}" />\n` :
 prerenderRouter.get("/prerender/*", async (req, res) => {
   const { locales, defaultLocale, siteUrl } = req.tenant;
   const rest = (req.params[0] || "").split("/").filter(Boolean);
-  const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
+  const ip = clientIp(req);
   const locale = detectLocaleFromIp(ip, locales, "en");
   const strings = SEO_STRINGS[locale] ?? SEO_STRINGS.en ?? SEO_STRINGS[defaultLocale];
   const head = (opts) => renderHead({ siteUrl, locale, ...opts });

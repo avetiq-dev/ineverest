@@ -1,11 +1,54 @@
+import fs from "node:fs";
+import net from "node:net";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import geoip from "geoip-lite";
+import { Reader } from "maxmind";
 import { UAParser } from "ua-parser-js";
 import { classifyUserAgent } from "./botDetect.js";
 
-export function extractIp(forwardedFor, realIp, remoteAddr) {
-  if (forwardedFor) return forwardedFor.split(",")[0].trim();
-  if (realIp) return realIp.trim();
-  return remoteAddr || "127.0.0.1";
+// --- Client IP ---------------------------------------------------------------
+// CF-Connecting-IP -> X-Forwarded-For -> socket address. Only the first hop of
+// a list is used, and every candidate must be a valid IP (a malformed header
+// falls through to the next source instead of being stored as-is).
+function cleanIp(value) {
+  if (!value) return null;
+  let ip = String(value).split(",")[0].trim();
+  if (ip.startsWith("[")) ip = ip.slice(1, ip.indexOf("]")); // [v6]:port
+  else if (/^\d+\.\d+\.\d+\.\d+:\d+$/.test(ip)) ip = ip.split(":")[0]; // v4:port
+  if (ip.toLowerCase().startsWith("::ffff:") && net.isIPv4(ip.slice(7))) ip = ip.slice(7); // v4-mapped
+  return net.isIP(ip) ? ip : null;
+}
+
+export function clientIp(req) {
+  return (
+    cleanIp(req.headers["cf-connecting-ip"]) ||
+    cleanIp(req.headers["x-forwarded-for"]) ||
+    cleanIp(req.socket?.remoteAddress) ||
+    "127.0.0.1"
+  );
+}
+
+// --- Country lookup ----------------------------------------------------------
+// Local MaxMind-format database (server/data/ip-country.mmdb, no network
+// calls); geoip-lite's bundled data is the fallback for IPs it does not cover.
+const MMDB_PATH = process.env.GEOIP_MMDB || path.join(path.dirname(fileURLToPath(import.meta.url)), "../../data/ip-country.mmdb");
+let mmdb = null;
+try {
+  mmdb = new Reader(fs.readFileSync(MMDB_PATH));
+} catch (err) {
+  console.warn(`GeoIP: ${MMDB_PATH} not loaded (${err.code || err.message}); using geoip-lite only`);
+}
+
+export function lookupCountry(ip) {
+  if (!ip) return null;
+  try {
+    const code = mmdb?.get(ip)?.country?.iso_code;
+    if (code) return code;
+  } catch {
+    // invalid address for the reader - fall through
+  }
+  return geoip.lookup(ip)?.country || null;
 }
 
 export function parseRequestMeta(ip, userAgent) {
@@ -13,8 +56,7 @@ export function parseRequestMeta(ip, userAgent) {
   const browser = parser.getBrowser().name || "Unknown";
   const os = parser.getOS().name || "Unknown";
   const deviceType = parser.getDevice().type || "desktop";
-  const geo = geoip.lookup(ip);
-  const country = geo?.country || "Unknown";
+  const country = lookupCountry(ip) || "Unknown";
   const bot = classifyUserAgent(userAgent);
   return {
     browser,

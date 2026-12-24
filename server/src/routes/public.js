@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { createId } from "@paralleldrive/cuid2";
-import { extractIp, isAdCountryAllowed, isBlacklistedIp, parseRequestMeta } from "../lib/geo.js";
+import { clientIp, isAdCountryAllowed, isBlacklistedIp, parseRequestMeta } from "../lib/geo.js";
 import { nowYerevanSql } from "../lib/time.js";
 import { detectLocaleFromIp } from "../lib/countryLocale.js";
 import { selectAdRow, withCountryUrl } from "../lib/adSelect.js";
@@ -15,7 +15,7 @@ function resolveLocale(req, q) {
 // --- Site config (locales, default locale, site URL for the current host) --
 
 publicRouter.get("/site-config", (req, res) => {
-  const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
+  const ip = clientIp(req);
   const detectedLocale = detectLocaleFromIp(ip, req.tenant.locales, "en");
   res.json({
     locales: req.tenant.locales,
@@ -118,7 +118,7 @@ publicRouter.get("/ads", async (req, res) => {
   const { placement, aspectRatio, locale } = req.query;
   if (!placement) return res.status(400).json({ error: "placement is required" });
 
-  const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
+  const ip = clientIp(req);
 
   // Country whitelist (Setting.adCountries): visitors outside it get no ads.
   const country = effectiveCountry(req, ip);
@@ -158,7 +158,7 @@ publicRouter.get("/ads/:id/alternates", async (req, res) => {
     "SELECT * FROM Ad WHERE placement = ? AND aspectRatio = ? AND active = 1 AND id != ? ORDER BY RAND()",
     [ad.placement, ad.aspectRatio, req.params.id]
   );
-  const country = effectiveCountry(req, extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress));
+  const country = effectiveCountry(req, clientIp(req));
   // Ads with no destination URL for this visitor's country can't be an alternate.
   res.json(rows.map((r) => withCountryUrl(r, country)).filter((r) => r.partnerUrl));
 });
@@ -183,7 +183,7 @@ publicRouter.get("/settings", async (req, res) => {
 
 publicRouter.post("/track/visit", async (req, res) => {
   const { path, locale, referrer } = req.body || {};
-  const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
+  const ip = clientIp(req);
   const meta = parseRequestMeta(ip, req.headers["user-agent"]);
   const { browser, os, deviceType, country } = meta;
   let visitorId = req.cookies?.visitor_id;
@@ -221,7 +221,7 @@ publicRouter.post("/track/engagement", async (req, res) => {
 publicRouter.post("/track/click", async (req, res) => {
   const { adId, locale, path, placement, clickId } = req.body || {};
   if (!adId) return res.status(400).json({ error: "adId is required" });
-  const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
+  const ip = clientIp(req);
   const meta = parseRequestMeta(ip, req.headers["user-agent"]);
   const { browser, os, deviceType, country } = meta;
   let visitorId = req.cookies?.visitor_id;

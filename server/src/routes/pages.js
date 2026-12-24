@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { createId } from "@paralleldrive/cuid2";
-import { extractIp, parseRequestMeta, isAdCountryAllowed } from "../lib/geo.js";
+import { clientIp, parseRequestMeta, isAdCountryAllowed } from "../lib/geo.js";
 import { nowYerevanSql } from "../lib/time.js";
 import { localeForCountry } from "../lib/countryLocale.js";
 import { effectiveCountry } from "../lib/testCountry.js";
@@ -36,7 +36,7 @@ function resolveLocale(req) {
   if (req.forcedLocale) return { locale: req.forcedLocale, isAuto: false };
   const cookieLocale = req.cookies?.[LOCALE_COOKIE];
   if (cookieLocale && req.tenant.locales.includes(cookieLocale)) return { locale: cookieLocale, isAuto: false };
-  const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
+  const ip = clientIp(req);
   return { locale: localeForCountry(effectiveCountry(req, ip), req.tenant.locales, "en"), isAuto: true };
 }
 
@@ -55,7 +55,7 @@ function ensureVisitorId(req, res) {
 // row (done here, server-side, instead of a client POST /api/track/visit).
 async function loadLayoutContext(req, res) {
   const { locale, isAuto } = resolveLocale(req);
-  const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
+  const ip = clientIp(req);
   const db = req.db;
   const tenant = req.tenant;
 
@@ -232,7 +232,7 @@ pagesRouter.get("/go/:adId", async (req, res) => {
   const locale = typeof rawLang === "string" && req.tenant.locales.includes(rawLang) ? rawLang : resolveLocale(req).locale;
 
   const [rows] = await req.db.query("SELECT * FROM Ad WHERE id = ? LIMIT 1", [req.params.adId]);
-  const goIp = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
+  const goIp = clientIp(req);
   // Destination follows the visitor's country (or the ?ccc= test override).
   const adRow = withCountryUrl(rows[0] ?? null, effectiveCountry(req, goIp));
 
@@ -252,7 +252,7 @@ pagesRouter.get("/go/:adId", async (req, res) => {
 
   const alreadyTracked = req.query.tracked === "1";
   if (!alreadyTracked) {
-    const ip = extractIp(req.headers["x-forwarded-for"], req.headers["x-real-ip"], req.socket.remoteAddress);
+    const ip = clientIp(req);
     const meta = parseRequestMeta(ip, req.headers["user-agent"]);
     const { browser, os, deviceType, country } = meta;
     const visitorId = meta.visitorType === "bot" ? `bot:${meta.botName}`.slice(0, 64) : ensureVisitorId(req, res);
