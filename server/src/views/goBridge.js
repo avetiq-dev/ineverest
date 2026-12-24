@@ -1,3 +1,4 @@
+import { fbPixelSnippet } from "../lib/fbPixel.js";
 import { t } from "../lib/i18n.js";
 import { escapeHtml } from "./util.js";
 
@@ -72,7 +73,7 @@ export function renderGoBridge({ tenant, locale, env, ad, hereUrl }) {
   return {
     bodyOnly: true,
     html: `<!doctype html>
-<html lang="${locale}"><head><meta charset="UTF-8" /><meta name="robots" content="noindex, nofollow" /><title>${escapeHtml(title)}</title><link rel="stylesheet" href="/styles.css" /></head>
+<html lang="${locale}"><head><meta charset="UTF-8" /><meta name="robots" content="noindex, nofollow" /><title>${escapeHtml(title)}</title><link rel="stylesheet" href="/styles.css" />${fbPixelSnippet({ addToCartAdId: ad.id })}</head>
 <body>
   <div class="flex-1 flex items-center justify-center bg-slate-100 p-4 min-h-screen">
     <div class="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl text-center flex flex-col items-center gap-4">

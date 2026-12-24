@@ -1,6 +1,7 @@
 import { escapeHtml } from "./util.js";
 import { t } from "../lib/i18n.js";
 import { renderFixedAd } from "./ads.js";
+import { fbPixelSnippet } from "../lib/fbPixel.js";
 
 const SITE_NAME = "InEverest";
 const TOP_ANCHOR_HEIGHT_PX = 96;
@@ -46,6 +47,7 @@ ${absoluteImage ? `    <meta name="twitter:image" content="${escapeHtml(absolute
          checkbox hides its paired ad wrapper via the general sibling combinator. */
       input[id^="dismiss-"]:checked ~ [data-fixed-ad] { display: none !important; }
     </style>
+    ${fbPixelSnippet()}
   </head>`;
 }
 
