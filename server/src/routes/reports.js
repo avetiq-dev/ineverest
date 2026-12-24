@@ -214,14 +214,16 @@ reportsRouter.get("/overview", async (req, res) => {
     win
   );
   const [clickCountries] = await db.query(
-    `SELECT COALESCE(NULLIF(country,''),'??') AS code, COUNT(*) AS clicks
+    `SELECT COALESCE(NULLIF(country,''),'??') AS code, COUNT(*) AS clicks, COUNT(DISTINCT visitorId) AS uclicks
      FROM AdClick WHERE createdAt >= ? AND createdAt < ? AND ${tc} GROUP BY code`,
     win
   );
   const clicksByCountry = new Map(clickCountries.map((r) => [r.code, Number(r.clicks)]));
+  const clickersByCountry = new Map(clickCountries.map((r) => [r.code, Number(r.uclicks)]));
   const byCountry = visitCountries.slice(0, 30).map((r) => {
     const clicks = clicksByCountry.get(r.code) || 0;
-    return { code: r.code, visits: Number(r.visits), unique: Number(r.uniq), clicks, ctr: pct(clicks, Number(r.visits)) };
+    const clickers = clickersByCountry.get(r.code) || 0;
+    return { code: r.code, visits: Number(r.visits), unique: Number(r.uniq), clicks, ctr: pct(clicks, Number(r.visits)), uniqueClickers: clickers, uniqueCtr: pct(clickers, Number(r.uniq)) };
   });
 
   // Top pages (with article titles resolved from slugs).

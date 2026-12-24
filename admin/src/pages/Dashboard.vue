@@ -119,7 +119,16 @@ const DIM_TABS = [
   { key: "locale", label: "Language" },
 ];
 
-const maxCountry = computed(() => Math.max(1, ...(data.value?.byCountry ?? []).map((c) => c.visits)));
+const uniqueOnly = ref(false);
+const countryRows = computed(() => {
+  const list = (data.value?.byCountry ?? []).map((c) =>
+    uniqueOnly.value
+      ? { code: c.code, main: c.unique, clicks: c.uniqueClickers, ctr: c.uniqueCtr }
+      : { code: c.code, main: c.visits, unique: c.unique, clicks: c.clicks, ctr: c.ctr }
+  );
+  return list.sort((a, b) => b.main - a.main).slice(0, 15);
+});
+const maxCountry = computed(() => Math.max(1, ...countryRows.value.map((c) => c.main)));
 const maxHour = computed(() => Math.max(1, ...(data.value?.byHour ?? []).map((h) => h.count)));
 </script>
 
@@ -257,7 +266,13 @@ const maxHour = computed(() => Math.max(1, ...(data.value?.byHour ?? []).map((h)
         </Card>
       </div>
 
-      <Card title="Countries" subtitle="Visits, ad clicks and click rate by visitor country" flush>
+      <Card title="Countries" :subtitle="uniqueOnly ? 'Unique visitors, unique clickers and click rate by visitor country' : 'Visits, ad clicks and click rate by visitor country'" flush>
+        <template #actions>
+          <label class="mt-0.5 inline-flex items-center gap-2 text-sm text-slate-600 cursor-pointer select-none">
+            <input v-model="uniqueOnly" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+            Unique only
+          </label>
+        </template>
         <EmptyState v-if="!data.byCountry.length" title="No visits in this period" />
         <div v-else class="overflow-x-auto">
           <table class="w-full text-sm">
@@ -265,20 +280,20 @@ const maxHour = computed(() => Math.max(1, ...(data.value?.byHour ?? []).map((h)
               <tr class="text-left text-xs uppercase tracking-wide text-slate-400 border-b border-slate-100">
                 <th class="py-2 pl-4 sm:pl-5 pr-3 font-medium">Country</th>
                 <th class="py-2 px-3 font-medium w-1/3 hidden sm:table-cell"></th>
-                <th class="py-2 px-3 font-medium text-right">Visits</th>
-                <th class="py-2 px-3 font-medium text-right hidden sm:table-cell">Unique</th>
-                <th class="py-2 px-3 font-medium text-right">Clicks</th>
+                <th class="py-2 px-3 font-medium text-right">{{ uniqueOnly ? "Unique visitors" : "Visits" }}</th>
+                <th v-if="!uniqueOnly" class="py-2 px-3 font-medium text-right hidden sm:table-cell">Unique</th>
+                <th class="py-2 px-3 font-medium text-right">{{ uniqueOnly ? "Unique clickers" : "Clicks" }}</th>
                 <th class="py-2 pl-3 pr-4 sm:pr-5 font-medium text-right">CTR</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="c in data.byCountry.slice(0, 15)" :key="c.code" class="border-b border-slate-50 hover:bg-slate-50">
+              <tr v-for="c in countryRows" :key="c.code" class="border-b border-slate-50 hover:bg-slate-50">
                 <td class="py-2 pl-4 sm:pl-5 pr-3 whitespace-nowrap"><span class="mr-1.5">{{ flag(c.code) }}</span>{{ countryName(c.code) }}</td>
                 <td class="py-2 px-3 hidden sm:table-cell">
-                  <div class="h-1.5 rounded-full bg-slate-100"><div class="h-full rounded-full bg-indigo-500" :style="{ width: (c.visits / maxCountry) * 100 + '%' }"></div></div>
+                  <div class="h-1.5 rounded-full bg-slate-100"><div class="h-full rounded-full bg-indigo-500" :style="{ width: (c.main / maxCountry) * 100 + '%' }"></div></div>
                 </td>
-                <td class="py-2 px-3 text-right tabular-nums font-medium">{{ num(c.visits) }}</td>
-                <td class="py-2 px-3 text-right tabular-nums text-slate-500 hidden sm:table-cell">{{ num(c.unique) }}</td>
+                <td class="py-2 px-3 text-right tabular-nums font-medium">{{ num(c.main) }}</td>
+                <td v-if="!uniqueOnly" class="py-2 px-3 text-right tabular-nums text-slate-500 hidden sm:table-cell">{{ num(c.unique) }}</td>
                 <td class="py-2 px-3 text-right tabular-nums">{{ num(c.clicks) }}</td>
                 <td class="py-2 pl-3 pr-4 sm:pr-5 text-right tabular-nums" :class="c.ctr >= 5 ? 'text-emerald-600 font-medium' : 'text-slate-500'">{{ c.ctr.toFixed(1) }}%</td>
               </tr>
