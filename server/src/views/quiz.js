@@ -57,8 +57,8 @@ export async function renderQuiz({ db, tenant, locale, base, ip, country, adsAll
         .join("");
       return `
         <section data-question data-index="${i}"${type === "scored" ? ` data-correct="${sq.correct}"` : ""}${i > 0 ? " hidden" : ""}>
+          ${qImage ? `<img src="${escapeHtml(qImage)}" alt="" decoding="async"${i > 0 ? ' loading="lazy"' : ""} class="mb-4 max-h-72 w-full rounded-lg object-cover" />` : ""}
           <h2 class="text-xl font-bold text-slate-900 dark:text-slate-100 mb-4 leading-snug">${escapeHtml(q.text)}</h2>
-          ${qImage ? `<img src="${escapeHtml(qImage)}" alt="" decoding="async"${i > 0 ? ' loading="lazy"' : ""} class="mb-4 max-h-80 w-full rounded-lg object-cover" />` : ""}
           <ul role="radiogroup" aria-label="${escapeHtml(q.text)}" class="flex flex-col gap-2.5">${options}</ul>
           ${q.explanation ? `<p data-explanation hidden>${escapeHtml(q.explanation)}</p>` : ""}
         </section>`;
