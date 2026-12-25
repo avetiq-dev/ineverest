@@ -1,8 +1,20 @@
+import { statSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { t } from "../lib/i18n.js";
 import { escapeHtml, truncate } from "./util.js";
 import { pickQuizLocale, completeLocales } from "../lib/quiz.js";
 import { pickAd, renderInContentAd } from "./ads.js";
 import { loadQuizSummaries, quizGrid } from "./quizzes.js";
+
+// Cache-bust /quiz.js (served with a 1h max-age) so a changed player script
+// never runs against newer server-rendered markup.
+function quizScriptVersion() {
+  try {
+    return Math.floor(statSync(fileURLToPath(new URL("../../public/quiz.js", import.meta.url))).mtimeMs);
+  } catch {
+    return 0;
+  }
+}
 
 const CHOICE_CLASS =
   "w-full flex items-center gap-3 text-left px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:border-indigo-400 dark:hover:border-indigo-400 transition-colors";
@@ -134,7 +146,7 @@ export async function renderQuiz({ db, tenant, locale, base, ip, country, adsAll
       ${ad ? `<template data-ad-template>${adHtml}</template>` : ""}
     </div>
     <script type="application/json" data-quiz-config>${jsonForScript(config)}</script>
-    <script src="/quiz.js" defer></script>`;
+    <script src="/quiz.js?v=${quizScriptVersion()}" defer></script>`;
 
   const parts = [quizBlock];
 
