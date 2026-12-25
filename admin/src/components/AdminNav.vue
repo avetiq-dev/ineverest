@@ -19,7 +19,9 @@ const groups = [
     title: "Content",
     links: [
       { to: "/articles", label: "Articles", icon: "M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7" },
-      { to: "/categories", label: "Categories", icon: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" },
+      { to: "/categories", label: "Article categories", icon: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" },
+      { to: "/quizzes", label: "Quizzes", icon: "M9 9a3 3 0 115 2c-1 .8-2 1.2-2 2.5M12 17h.01M4 4h16v16H4z" },
+      { to: "/quiz-categories", label: "Quiz categories", icon: "M4 6h16M4 12h16M4 18h10M18 16v4M16 18h4" },
     ],
   },
   {

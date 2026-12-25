@@ -1,51 +1,39 @@
 import { t } from "../lib/i18n.js";
 import { escapeHtml } from "./util.js";
-import { renderArticleCard } from "./articleCard.js";
+import { toSummary } from "./articleCard.js";
+import { renderArticleGrid } from "./articleGrid.js";
+import { sectionHeading } from "./sectionNav.js";
+import { loadQuizSummaries, quizGrid } from "./quizzes.js";
 import { pickAd, renderInContentAd } from "./ads.js";
 
-// Mirrors routes/public.js's toArticleSummary(), minus the showImages->cover
-// nullability (already handled by the SQL below only selecting real columns).
-function toSummary(row, locale, defaultLocale) {
-  const content = row.content;
-  const hasTitle = (l) => content[l]?.title?.trim();
-  const candidates = [locale, "en", defaultLocale, ...Object.keys(content).filter((k) => k !== "images")];
-  const found = candidates.find(hasTitle);
-  const loc = found ? content[found] : content[defaultLocale] ?? {};
-  return {
-    id: row.id,
-    slug: row.slug,
-    categoryId: row.categoryId,
-    title: loc.title,
-    intro: loc.intro,
-    showImages: !!row.showImages,
-    cover: row.showImages ? content.images?.cover ?? null : null,
-    createdAt: row.createdAt,
-  };
-}
+const HOME_ITEMS = 6;
 
-export async function renderHome({ db, tenant, locale, base, ip, country, adsAllowed, labels, categoriesById }) {
+// Home = hub for the two main sections: latest articles and latest quizzes,
+// each with a "View all" link to its section index.
+export async function renderHome({ db, tenant, locale, base, ip, country, adsAllowed, labels, categoriesById, quizCategoriesById }) {
+  const dl = tenant.defaultLocale;
   const [articleRows] = await db.query(
-    `SELECT a.* FROM Article a JOIN Category c ON c.id = a.categoryId WHERE a.published = 1 ORDER BY a.createdAt DESC`
+    `SELECT a.* FROM Article a JOIN Category c ON c.id = a.categoryId WHERE a.published = 1 ORDER BY a.createdAt DESC LIMIT ${HOME_ITEMS}`
   );
-  const articles = articleRows.map((r) => toSummary(r, locale, tenant.defaultLocale));
+  const articles = articleRows.map((r) => toSummary(r, locale, dl));
+  const quizzes = await loadQuizSummaries(db, tenant, locale, { limit: HOME_ITEMS });
 
-  let bodyHtml;
-  if (articles.length === 0) {
-    bodyHtml = `<p class="text-center text-slate-500 dark:text-slate-400 py-20">${escapeHtml(t(locale, "no_articles", tenant.defaultLocale))}</p>`;
-  } else {
-    const cards = [];
-    for (let i = 0; i < articles.length; i++) {
-      const a = articles[i];
-      const cat = categoriesById[a.categoryId] || { slug: "", name: "" };
-      cards.push(renderArticleCard({ locale, tenant, article: a, categoryName: cat.name, categorySlug: cat.slug, base }));
-      if ((i + 1) % 4 === 0) {
-        if (!adsAllowed) continue;
-        const ad = await pickAd(db, ip, "in_content", "banner_wide", country);
-        cards.push(`<div class="sm:col-span-2 lg:col-span-3">${renderInContentAd(ad, locale, labels)}</div>`);
-      }
-    }
-    bodyHtml = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">${cards.join("")}</div>`;
+  const sections = [];
+  if (articles.length === 0 && quizzes.length === 0) {
+    sections.push(`<p class="text-center text-slate-500 dark:text-slate-400 py-20">${escapeHtml(t(locale, "no_articles", dl))}</p>`);
   }
+  if (articles.length) {
+    const grid = await renderArticleGrid({ db, tenant, locale, base, ip, country, adsAllowed, labels, articles, categoryOf: (a) => categoriesById[a.categoryId], adEvery: 0 });
+    sections.push(`<section>${sectionHeading({ title: t(locale, "latest_articles", dl), viewAllHref: `${base}/articles`, viewAllLabel: t(locale, "view_all", dl), level: 1 })}${grid}</section>`);
+  }
+  if (articles.length && adsAllowed) {
+    const ad = await pickAd(db, ip, "in_content", "banner_wide", country);
+    sections.push(`<div>${renderInContentAd(ad, locale, labels)}</div>`);
+  }
+  if (quizzes.length) {
+    sections.push(`<section>${sectionHeading({ title: t(locale, "latest_quizzes", dl), viewAllHref: `${base}/quizzes`, viewAllLabel: t(locale, "view_all", dl), level: articles.length ? 2 : 1 })}${quizGrid({ locale, tenant, base, quizzes, quizCategoriesById })}</section>`);
+  }
+  const bodyHtml = `<div class="flex flex-col gap-12">${sections.join("")}</div>`;
 
   return {
     title: t(locale, "seo_home_title", tenant.defaultLocale),
@@ -68,6 +56,7 @@ export async function renderHome({ db, tenant, locale, base, ip, country, adsAll
         logo: `${tenant.siteUrl}/android-chrome-512x512.png`,
       },
     ],
+    nav: "home",
     bodyHtml,
   };
 }

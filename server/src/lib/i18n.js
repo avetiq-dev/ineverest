@@ -3,6 +3,8 @@
 // Pure data + lookup functions only - no Vue reactivity, no localStorage;
 // the server resolves locale per-request (cookie + IP detection) instead.
 
+import { quizDictionaries } from "./i18nQuiz.js";
+
 export const dictionaries = {
   hy: {
     siteName: "InEverest",
@@ -1079,6 +1081,9 @@ export const dictionaries = {
     share_copied: "已复制",
   },
 };
+
+// Articles/Quizzes section + quiz UI strings live in their own file.
+for (const [l, d] of Object.entries(quizDictionaries)) Object.assign((dictionaries[l] ??= {}), d);
 
 export function t(locale, key, defaultLocale = "ru") {
   return (

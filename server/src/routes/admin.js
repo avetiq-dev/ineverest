@@ -10,6 +10,8 @@ import { yerevanDateDaysAgoSql, yerevanDateTimeHoursAgoSql } from "../lib/time.j
 import { compressUploadedImage } from "../lib/imageCompress.js";
 import { reportsRouter } from "./reports.js";
 import { qualityRouter } from "./quality.js";
+import { quizAdminRouter } from "./adminQuizzes.js";
+import { isLocalUploadPath } from "../lib/uploadPaths.js";
 
 export const adminRouter = Router();
 
@@ -30,16 +32,6 @@ const articleStorage = multer.diskStorage({
   filename: (_req, file, cb) => cb(null, `${createId()}${path.extname(file.originalname)}`),
 });
 const uploadArticleImage = multer({ storage: articleStorage, limits: { fileSize: 8 * 1024 * 1024 } });
-
-const uploadPathPattern = new RegExp(
-  `^/uploads/(${Object.values(tenants)
-    .map((t) => t.uploadsSubdir)
-    .join("|")})/(ads|articles)/[^/]+$`
-);
-
-function isLocalUploadPath(value) {
-  return typeof value === "string" && uploadPathPattern.test(value);
-}
 
 function findExternalImagePaths(content) {
   const images = content?.images;
@@ -101,6 +93,7 @@ adminRouter.put("/tenant", requireAuth, (req, res) => {
 adminRouter.use(requireAuth);
 adminRouter.use("/reports", reportsRouter);
 adminRouter.use("/reports", qualityRouter);
+adminRouter.use(quizAdminRouter);
 
 // --- Categories ------------------------------------------------------------
 

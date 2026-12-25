@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { alternateLinks, localePath } from "../lib/seo.js";
+import { isLocaleComplete } from "../lib/quiz.js";
 
 export const sitemapRouter = Router();
 
@@ -26,14 +27,16 @@ async function loadSiteData(req) {
     "SELECT slug, content, createdAt, updatedAt FROM Article WHERE published = 1 ORDER BY createdAt DESC"
   );
   const [categories] = await req.db.query("SELECT slug FROM Category ORDER BY createdAt ASC");
-  const data = { articles, categories, builtAt: new Date() };
+  const [quizzes] = await req.db.query("SELECT slug, content, categoryId, createdAt, updatedAt FROM Quiz WHERE published = 1 ORDER BY createdAt DESC");
+  const [quizCategories] = await req.db.query("SELECT id, slug FROM QuizCategory ORDER BY createdAt ASC");
+  const data = { articles, categories, quizzes, quizCategories, builtAt: new Date() };
   cache.set(key, { at: Date.now(), data });
   return data;
 }
 
 // Entries (one <url> per page) for a single language. Every entry still lists
 // all language alternates, as Google requires for hreflang in sitemaps.
-function entriesForLocale(siteUrl, locales, lang, { articles, categories }) {
+function entriesForLocale(siteUrl, locales, lang, { articles, categories, quizzes, quizCategories }) {
   const out = [];
   const add = (path, available, lastmod) => {
     if (!available.includes(lang)) return;
@@ -49,6 +52,19 @@ ${altXml}
   };
   add("", locales);
   add("/privacy", locales);
+  add("/articles", locales);
+  // Quizzes section: only when something is published.
+  const liveQuizzes = quizzes.filter((q) => locales.some((l) => isLocaleComplete(q.content, l)));
+  if (liveQuizzes.length) {
+    add("/quizzes", locales);
+    for (const c of quizCategories) {
+      if (liveQuizzes.some((q) => q.categoryId === c.id)) add(`/quizzes/category/${c.slug}`, locales);
+    }
+  }
+  for (const q of liveQuizzes) {
+    const available = locales.filter((l) => isLocaleComplete(q.content, l));
+    add(`/quiz/${q.slug}`, available, q.updatedAt || q.createdAt);
+  }
   for (const c of categories) add(`/category/${c.slug}`, locales);
   for (const a of articles) {
     const available = locales.filter((l) => hasText(a.content, l));
@@ -57,14 +73,12 @@ ${altXml}
   return out;
 }
 
-function langLastmod(lang, { articles }) {
-  let max = 0;
-  for (const a of articles) {
-    if (!hasText(a.content, lang)) continue;
-    const t = new Date(a.updatedAt || a.createdAt).getTime();
-    if (t > max) max = t;
-  }
-  return max ? new Date(max).toISOString() : null;
+function langLastmod(lang, { articles, quizzes }) {
+  const dates = [
+    ...articles.filter((a) => hasText(a.content, lang)),
+    ...quizzes.filter((q) => isLocaleComplete(q.content, lang)),
+  ].map((x) => new Date(x.updatedAt || x.createdAt).getTime());
+  return dates.length ? new Date(Math.max(...dates)).toISOString() : null;
 }
 
 function send(res, body) {

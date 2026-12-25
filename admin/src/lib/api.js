@@ -62,6 +62,17 @@ export const api = {
     return request("/articles/upload", { method: "POST", body: formData });
   },
 
+  getQuizCategories: () => request("/quiz-categories"),
+  createQuizCategory: (payload) => request("/quiz-categories", { method: "POST", body: payload }),
+  updateQuizCategory: (id, payload) => request(`/quiz-categories/${id}`, { method: "PUT", body: payload }),
+  deleteQuizCategory: (id) => request(`/quiz-categories/${id}`, { method: "DELETE" }),
+
+  getQuizzes: () => request("/quizzes"),
+  getQuiz: (id) => request(`/quizzes/${id}`),
+  createQuiz: (payload) => request("/quizzes", { method: "POST", body: payload }),
+  updateQuiz: (id, payload) => request(`/quizzes/${id}`, { method: "PUT", body: payload }),
+  deleteQuiz: (id) => request(`/quizzes/${id}`, { method: "DELETE" }),
+
   getAds: () => request("/ads"),
   uploadAdImage: (file) => {
     const formData = new FormData();

@@ -30,6 +30,7 @@ export async function renderArticle({ db, tenant, locale, base, ip, country, ads
       description: t(locale, "no_articles", tenant.defaultLocale),
       path: `/article/${slug}`,
       noindex: true,
+      nav: "articles",
       bodyHtml: `<p class="text-center text-slate-500 dark:text-slate-400 py-20">${escapeHtml(t(locale, "no_articles", tenant.defaultLocale))}</p>`,
     };
   }
@@ -142,6 +143,7 @@ export async function renderArticle({ db, tenant, locale, base, ip, country, ads
     publishedTime: row.createdAt,
     modifiedTime: row.updatedAt || row.createdAt,
     section: categoryName,
+    nav: "articles",
     type: "article",
     jsonLd: [
       {

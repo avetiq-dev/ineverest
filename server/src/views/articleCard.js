@@ -33,3 +33,23 @@ export function renderArticleCard({ locale, tenant, article, categoryName, categ
       </div>
     </article>`;
 }
+
+// Card-sized view of an Article row, with the text falling back through
+// locale -> English -> tenant default -> any language that has a title.
+export function toSummary(row, locale, defaultLocale) {
+  const content = row.content;
+  const hasTitle = (l) => content[l]?.title?.trim();
+  const candidates = [locale, "en", defaultLocale, ...Object.keys(content).filter((k) => k !== "images")];
+  const found = candidates.find(hasTitle);
+  const loc = found ? content[found] : content[defaultLocale] ?? {};
+  return {
+    id: row.id,
+    slug: row.slug,
+    categoryId: row.categoryId,
+    title: loc.title,
+    intro: loc.intro,
+    showImages: !!row.showImages,
+    cover: row.showImages ? content.images?.cover ?? null : null,
+    createdAt: row.createdAt,
+  };
+}

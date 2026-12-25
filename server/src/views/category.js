@@ -1,25 +1,8 @@
 import { t } from "../lib/i18n.js";
 import { escapeHtml } from "./util.js";
-import { renderArticleCard } from "./articleCard.js";
-import { pickAd, renderInContentAd } from "./ads.js";
-
-function toSummary(row, locale, defaultLocale) {
-  const content = row.content;
-  const hasTitle = (l) => content[l]?.title?.trim();
-  const candidates = [locale, "en", defaultLocale, ...Object.keys(content).filter((k) => k !== "images")];
-  const found = candidates.find(hasTitle);
-  const loc = found ? content[found] : content[defaultLocale] ?? {};
-  return {
-    id: row.id,
-    slug: row.slug,
-    categoryId: row.categoryId,
-    title: loc.title,
-    intro: loc.intro,
-    showImages: !!row.showImages,
-    cover: row.showImages ? content.images?.cover ?? null : null,
-    createdAt: row.createdAt,
-  };
-}
+import { toSummary } from "./articleCard.js";
+import { renderArticleGrid } from "./articleGrid.js";
+import { renderChips } from "./sectionNav.js";
 
 export async function renderCategory({ db, tenant, locale, base, ip, country, adsAllowed, labels, slug, categoriesById }) {
   const category = Object.values(categoriesById).find((c) => c.slug === slug);
@@ -30,6 +13,7 @@ export async function renderCategory({ db, tenant, locale, base, ip, country, ad
       description: t(locale, "no_articles", tenant.defaultLocale),
       path: `/category/${slug}`,
       noindex: true,
+      nav: "articles",
       bodyHtml: `<p class="text-center text-slate-500 dark:text-slate-400 py-20">${escapeHtml(t(locale, "no_articles", tenant.defaultLocale))}</p>`,
     };
   }
@@ -45,17 +29,10 @@ export async function renderCategory({ db, tenant, locale, base, ip, country, ad
   if (articles.length === 0) {
     bodyHtml = `<p class="text-slate-500 dark:text-slate-400">${escapeHtml(t(locale, "no_articles", tenant.defaultLocale))}</p>`;
   } else {
-    const cards = [];
-    for (let i = 0; i < articles.length; i++) {
-      const a = articles[i];
-      cards.push(renderArticleCard({ locale, tenant, article: a, categoryName, categorySlug: slug, base }));
-      if ((i + 1) % 4 === 0) {
-        if (!adsAllowed) continue;
-        const ad = await pickAd(db, ip, "in_content", "banner_wide", country);
-        cards.push(`<div class="sm:col-span-2 lg:col-span-3">${renderInContentAd(ad, locale, labels)}</div>`);
-      }
-    }
-    bodyHtml = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">${cards.join("")}</div>`;
+    bodyHtml = await renderArticleGrid({
+      db, tenant, locale, base, ip, country, adsAllowed, labels, articles,
+      categoryOf: () => ({ slug, name: categoryName }),
+    });
   }
 
   return {
@@ -90,6 +67,12 @@ export async function renderCategory({ db, tenant, locale, base, ip, country, ad
         ],
       },
     ],
-    bodyHtml: `<h1 class="text-2xl font-bold text-slate-900 dark:text-slate-100 mb-6">${escapeHtml(categoryName)}</h1>${bodyHtml}`,
+    nav: "articles",
+    bodyHtml: `<h1 class="text-2xl font-bold text-slate-900 dark:text-slate-100 mb-4">${escapeHtml(categoryName)}</h1>${renderChips({
+      allHref: `${base}/articles`,
+      allLabel: t(locale, "nav_articles", tenant.defaultLocale),
+      items: Object.values(categoriesById).map((c) => ({ href: `${base}/category/${c.slug}`, name: c.name, slug: c.slug })),
+      activeSlug: slug,
+    })}${bodyHtml}`,
   };
 }

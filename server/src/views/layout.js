@@ -112,13 +112,20 @@ function renderLanguageSwitcher({ locale, tenantLocales, isAuto, pagePath }) {
     </details>`;
 }
 
-function renderHeader({ locale, base, categories, labels, hasTopAd, tenantLocales, isAuto, pagePath }) {
-  const navLinks = categories
-    .map((c) => `<a href="${base}/category/${escapeHtml(c.slug)}" class="px-3 py-2 rounded-md hover:text-indigo-700 hover:bg-indigo-50 dark:hover:text-indigo-400 dark:hover:bg-slate-800 transition-colors">${escapeHtml(c.name)}</a>`)
+function renderHeader({ locale, base, labels, hasTopAd, tenantLocales, isAuto, pagePath, activeNav, hasQuizzes }) {
+  // Two main sections. Quizzes only appear once one is published.
+  const sections = [
+    { key: "articles", href: `${base}/articles`, label: labels.nav_articles },
+    ...(hasQuizzes ? [{ key: "quizzes", href: `${base}/quizzes`, label: labels.nav_quizzes }] : []),
+  ];
+  const desktopClass = (active) =>
+    `px-3 py-2 rounded-md transition-colors ${active ? "text-white bg-white/10" : "hover:text-indigo-700 hover:bg-indigo-50 dark:hover:text-indigo-400 dark:hover:bg-slate-800"}`;
+  const navLinks = sections
+    .map((x) => `<a href="${x.href}"${activeNav === x.key ? ' aria-current="page"' : ""} class="${desktopClass(activeNav === x.key)}">${escapeHtml(x.label)}</a>`)
     .join("");
   const mobileLinkClass = "block px-4 py-3 rounded-lg text-base font-semibold text-slate-200 hover:bg-white/10 active:bg-white/10 transition-colors";
-  const mobileLinks = categories
-    .map((c) => `<a href="${base}/category/${escapeHtml(c.slug)}" class="${mobileLinkClass}">${escapeHtml(c.name)}</a>`)
+  const mobileLinks = sections
+    .map((x) => `<a href="${x.href}" class="${mobileLinkClass}${activeNav === x.key ? " bg-white/10" : ""}">${escapeHtml(x.label)}</a>`)
     .join("");
   return `
     ${hasTopAd ? `<div style="height:${TOP_ANCHOR_HEIGHT_PX}px" aria-hidden="true"></div>` : ""}
@@ -131,7 +138,7 @@ function renderHeader({ locale, base, categories, labels, hasTopAd, tenantLocale
             <img src="/logo-dark.png" alt="${escapeHtml(labels.siteName)}" class="h-9 md:h-8 w-auto hidden dark:block" />
           </a>
           <nav class="hidden md:flex items-center gap-1 text-sm font-semibold text-slate-600 dark:text-slate-300">
-            <a href="${base || "/"}" class="px-3 py-2 rounded-md hover:text-indigo-700 hover:bg-indigo-50 dark:hover:text-indigo-400 dark:hover:bg-slate-800 transition-colors">${escapeHtml(labels.nav_home)}</a>
+            <a href="${base || "/"}"${activeNav === "home" ? ' aria-current="page"' : ""} class="${desktopClass(activeNav === "home")}">${escapeHtml(labels.nav_home)}</a>
             ${navLinks}
           </nav>
           <div class="flex items-center gap-3">
@@ -194,10 +201,12 @@ function renderOverlayShell({ fullPageAd, rewardedAd, settings, locale, labels }
 
 // Wraps page-specific body HTML with the shared header/footer/fixed-ads/
 // overlay chrome that every page carried via LocaleLayout.vue.
-export function renderLayout({ tenant, locale, base, ip, isAuto, pagePath, categories, settings, ads, bodyHtml, head, visitId }) {
+export function renderLayout({ tenant, locale, base, ip, isAuto, pagePath, activeNav, hasQuizzes, settings, ads, bodyHtml, head, visitId }) {
   const labels = {
     siteName: t(locale, "siteName", tenant.defaultLocale),
     nav_home: t(locale, "nav_home", tenant.defaultLocale),
+    nav_articles: t(locale, "nav_articles", tenant.defaultLocale),
+    nav_quizzes: t(locale, "nav_quizzes", tenant.defaultLocale),
     nav_privacy: t(locale, "nav_privacy", tenant.defaultLocale),
     footer_rights: t(locale, "footer_rights", tenant.defaultLocale),
     footer_privacy: t(locale, "footer_privacy", tenant.defaultLocale),
@@ -209,7 +218,7 @@ export function renderLayout({ tenant, locale, base, ip, isAuto, pagePath, categ
   <body class="min-h-full flex flex-col">
     <div class="flex flex-col min-h-screen" style="padding-bottom:${ads.bottomAd ? BOTTOM_ANCHOR_HEIGHT_PX : 0}px">
       ${renderFixedAd("top_anchor", ads.topAd, locale, labels)}
-      ${renderHeader({ locale, base, categories, labels, hasTopAd, tenantLocales: tenant.locales, isAuto, pagePath })}
+      ${renderHeader({ locale, base, labels, hasTopAd, tenantLocales: tenant.locales, isAuto, pagePath, activeNav, hasQuizzes })}
       <main class="flex-1 w-full max-w-6xl mx-auto px-4 py-8">
         ${bodyHtml}
       </main>

@@ -21,6 +21,34 @@ CREATE TABLE IF NOT EXISTS `Article` (
   INDEX `idx_article_category` (`categoryId`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Quizzes (second main site section next to articles). Separate tables so
+-- the article side is untouched. `type`: 'scored' (right/wrong answers ->
+-- score tiers) or 'personality' (answers map to a result). `content` JSON:
+-- { images:{cover}, structure:{questions:[{correct,options:[{result}]}],
+-- results:[{minScore}]}, <locale>:{title,intro,questions:[{text,explanation,
+-- options:[{text}]}],results:[{title,description}]} } - language-neutral
+-- scoring data lives in `structure`, all text per locale.
+CREATE TABLE IF NOT EXISTS `QuizCategory` (
+  `id` VARCHAR(64) PRIMARY KEY,
+  `slug` VARCHAR(191) NOT NULL UNIQUE,
+  `translations` JSON NOT NULL,
+  `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `Quiz` (
+  `id` VARCHAR(64) PRIMARY KEY,
+  `slug` VARCHAR(191) NOT NULL UNIQUE,
+  `categoryId` VARCHAR(64) NULL,
+  `type` VARCHAR(16) NOT NULL DEFAULT 'scored',
+  `content` JSON NOT NULL,
+  `published` BOOLEAN NOT NULL DEFAULT FALSE,
+  `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (`categoryId`) REFERENCES `QuizCategory`(`id`) ON DELETE SET NULL,
+  INDEX `idx_quiz_category` (`categoryId`),
+  INDEX `idx_quiz_published` (`published`, `createdAt`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS `Ad` (
   `id` VARCHAR(64) PRIMARY KEY,
   `imageUrl` VARCHAR(512) NOT NULL,

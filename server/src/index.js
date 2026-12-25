@@ -34,7 +34,8 @@ app.use("/styles.css", (req, res, next) => {
   if (req.query.v) res.set("Cache-Control", "public, max-age=31536000, immutable");
   next();
 });
-app.use(express.static(publicDir, { maxAge: "1h" }));
+// redirect:false - public/articles/ (static article images) must not hijack the /articles page with a /articles/ redirect.
+app.use(express.static(publicDir, { maxAge: "1h", redirect: false }));
 
 // Public-facing routes are scoped to whichever tenant owns the request's
 // Host header (ineverest.net -> main). Admin routes resolve their tenant

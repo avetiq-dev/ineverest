@@ -113,3 +113,57 @@ export function parseJson(raw, fallback) {
     return fallback;
   }
 }
+
+// --- Quizzes ---------------------------------------------------------------
+// Mirrors server/src/lib/quiz.js. `structure` holds the language-neutral
+// scoring data, every locale holds text only (same shape/indexes).
+
+export function emptyQuizContent(type, locales) {
+  const questionCount = 1;
+  const resultCount = type === "scored" ? 1 : 2;
+  const structure = {
+    questions: [{ correct: type === "scored" ? 0 : null, options: [{ result: type === "scored" ? null : 0 }, { result: type === "scored" ? null : 1 }] }],
+    results: Array.from({ length: resultCount }, () => ({ minScore: type === "scored" ? 0 : null })),
+  };
+  const content = { images: { cover: "" }, structure };
+  for (const l of locales) {
+    content[l] = {
+      title: "",
+      intro: "",
+      questions: Array.from({ length: questionCount }, () => ({ text: "", explanation: "", options: [{ text: "" }, { text: "" }] })),
+      results: Array.from({ length: resultCount }, () => ({ title: "", description: "" })),
+    };
+  }
+  return content;
+}
+
+// Pads locales missing from stored content (e.g. a language added later) so
+// the editor can always bind to content[locale].
+export function hydrateQuizContent(raw, type, locales) {
+  const content = parseJson(raw, null) ?? emptyQuizContent(type, locales);
+  content.images = { cover: "", ...(content.images ?? {}) };
+  const qs = content.structure.questions;
+  const rs = content.structure.results;
+  for (const l of locales) {
+    const c = (content[l] ??= { title: "", intro: "", questions: [], results: [] });
+    c.title ??= "";
+    c.intro ??= "";
+    c.questions = qs.map((q, i) => ({
+      text: c.questions?.[i]?.text ?? "",
+      explanation: c.questions?.[i]?.explanation ?? "",
+      options: q.options.map((_, k) => ({ text: c.questions?.[i]?.options?.[k]?.text ?? "" })),
+    }));
+    c.results = rs.map((_, j) => ({ title: c.results?.[j]?.title ?? "", description: c.results?.[j]?.description ?? "" }));
+  }
+  return content;
+}
+
+// "complete" (publishable), "partial" (started), "empty".
+export function quizLocaleStatus(content, l) {
+  const c = content[l];
+  if (!c) return "empty";
+  const strings = [c.title, ...c.questions.flatMap((q) => [q.text, ...q.options.map((o) => o.text)]), ...c.results.map((r) => r.title)];
+  const filled = strings.filter((s) => s?.trim()).length;
+  if (filled === strings.length) return "complete";
+  return filled === 0 && !c.intro?.trim() ? "empty" : "partial";
+}

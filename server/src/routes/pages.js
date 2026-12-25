@@ -12,9 +12,16 @@ import { renderHome } from "../views/home.js";
 import { renderCategory } from "../views/category.js";
 import { renderArticle } from "../views/article.js";
 import { renderPrivacy } from "../views/privacy.js";
+import { renderArticlesIndex } from "../views/articles.js";
+import { renderQuizzesIndex } from "../views/quizzes.js";
+import { renderQuiz } from "../views/quiz.js";
 import { renderGoBridge, detectEnv } from "../views/goBridge.js";
 
 export const pagesRouter = Router();
+
+// Express 4 does not catch rejected promises: send them to the error handler
+// instead of leaving the request hanging.
+const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 const LOCALE_COOKIE = "locale";
 const YEAR_MS = 1000 * 60 * 60 * 24 * 365;
@@ -85,6 +92,17 @@ async function loadLayoutContext(req, res) {
     categoriesForNav.push({ slug: r.slug, name });
   }
 
+  // Quizzes: their own categories; the header only shows the Quizzes section
+  // once at least one quiz is published.
+  const [quizCategoryRows] = await db.query("SELECT id, slug, translations FROM QuizCategory ORDER BY createdAt ASC");
+  const quizCategoriesById = {};
+  for (const r of quizCategoryRows) {
+    const name = r.translations[locale]?.name || r.translations.en?.name || r.translations[tenant.defaultLocale]?.name || r.slug;
+    quizCategoriesById[r.id] = { slug: r.slug, name };
+  }
+  const [[quizProbe]] = await db.query("SELECT COUNT(*) AS n FROM Quiz WHERE published = 1");
+  const hasQuizzes = Number(quizProbe.n) > 0;
+
   const [settingsRows] = await db.query(
     "SELECT rewardedDelaySeconds, rewardedScrollPercent, rewardedRepeatEnabled, rewardedRepeatSeconds, adCountries FROM Setting WHERE id = 'singleton' LIMIT 1"
   );
@@ -128,6 +146,8 @@ async function loadLayoutContext(req, res) {
     visitId: meta.visitorType === "bot" ? null : visitId,
     categoriesById,
     categoriesForNav,
+    quizCategoriesById,
+    hasQuizzes,
     settings,
     ads: { topAd, bottomAd, leftAd, rightAd, fullPageAd, rewardedAd },
     labels,
@@ -159,7 +179,8 @@ function sendPage(req, res, ctx, page) {
     ip: ctx.ip,
     isAuto: ctx.isAuto,
     pagePath: req.path,
-    categories: ctx.categoriesForNav,
+    activeNav: page.nav,
+    hasQuizzes: ctx.hasQuizzes,
     settings: ctx.settings,
     ads: ctx.ads,
     adsAllowed: ctx.adsAllowed,
@@ -172,7 +193,7 @@ function sendPage(req, res, ctx, page) {
 
 pagesRouter.get("/", async (req, res) => {
   const ctx = await loadLayoutContext(req, res);
-  const page = await renderHome({ db: req.db, tenant: req.tenant, locale: ctx.locale, base: ctx.base, ip: ctx.ip, country: ctx.country, adsAllowed: ctx.adsAllowed, labels: ctx.labels, categoriesById: ctx.categoriesById });
+  const page = await renderHome({ db: req.db, tenant: req.tenant, locale: ctx.locale, base: ctx.base, ip: ctx.ip, country: ctx.country, adsAllowed: ctx.adsAllowed, labels: ctx.labels, categoriesById: ctx.categoriesById, quizCategoriesById: ctx.quizCategoriesById });
   sendPage(req, res, ctx, page);
 });
 
@@ -205,6 +226,52 @@ pagesRouter.get("/article/:slug", async (req, res) => {
   }
   sendPage(req, res, ctx, page);
 });
+
+// --- Main sections ---------------------------------------------------------
+
+pagesRouter.get(
+  "/articles",
+  ah(async (req, res) => {
+    const ctx = await loadLayoutContext(req, res);
+    const page = await renderArticlesIndex({ db: req.db, tenant: req.tenant, locale: ctx.locale, base: ctx.base, ip: ctx.ip, country: ctx.country, adsAllowed: ctx.adsAllowed, labels: ctx.labels, categoriesById: ctx.categoriesById });
+    sendPage(req, res, ctx, page);
+  })
+);
+
+function quizPageArgs(req, ctx) {
+  return { db: req.db, tenant: req.tenant, locale: ctx.locale, base: ctx.base, ip: ctx.ip, country: ctx.country, adsAllowed: ctx.adsAllowed, labels: ctx.labels, quizCategoriesById: ctx.quizCategoriesById };
+}
+
+pagesRouter.get(
+  "/quizzes",
+  ah(async (req, res) => {
+    const ctx = await loadLayoutContext(req, res);
+    sendPage(req, res, ctx, await renderQuizzesIndex(quizPageArgs(req, ctx)));
+  })
+);
+
+pagesRouter.get(
+  "/quizzes/category/:slug",
+  ah(async (req, res) => {
+    const ctx = await loadLayoutContext(req, res);
+    sendPage(req, res, ctx, await renderQuizzesIndex({ ...quizPageArgs(req, ctx), categorySlug: req.params.slug }));
+  })
+);
+
+pagesRouter.get(
+  "/quiz/:slug",
+  ah(async (req, res) => {
+    const ctx = await loadLayoutContext(req, res);
+    const page = await renderQuiz({ ...quizPageArgs(req, ctx), slug: req.params.slug });
+    // Same rule as articles: an explicit-language URL for a language the quiz
+    // is not complete in goes to the language that really has it.
+    if (req.forcedLocale && !page.notFound && page.contentLocale !== ctx.locale) {
+      res.redirect(302, `/${page.contentLocale}/quiz/${encodeURIComponent(req.params.slug)}`);
+      return;
+    }
+    sendPage(req, res, ctx, page);
+  })
+);
 
 pagesRouter.get("/privacy", async (req, res) => {
   const ctx = await loadLayoutContext(req, res);
