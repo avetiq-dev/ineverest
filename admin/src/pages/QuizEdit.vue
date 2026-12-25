@@ -26,8 +26,6 @@ const activeLocale = ref(locales[0]);
 const error = ref("");
 const saving = ref(false);
 const uploadingKey = ref("");
-const ads = ref([]);
-const selectedAd = computed(() => ads.value.find((a) => a.id === content.promo?.adId) ?? null);
 const loading = ref(!!quizId.value);
 
 const isScored = computed(() => type.value === "scored");
@@ -46,7 +44,6 @@ function replaceContent(next) {
 
 onMounted(async () => {
   categories.value = await api.getQuizCategories();
-  api.getAds().then((rows) => (ads.value = rows.filter((a) => a.active && a.aspectRatio === "banner_wide"))).catch(() => {});
   if (quizId.value) {
     try {
       const q = await api.getQuiz(quizId.value);
@@ -78,8 +75,26 @@ function changeType(next) {
   const cover = content.images?.cover ?? "";
   const fresh = emptyQuizContent(next, locales);
   fresh.images.cover = cover;
-  fresh.promo = { adId: content.promo?.adId ?? "" };
+  fresh.promo = { media: content.promo?.media ?? "", url: content.promo?.url ?? "" };
   replaceContent(fresh);
+}
+
+const isVideo = (p) => /\.(mp4|webm)$/i.test(p || "");
+
+async function handlePromoUpload(e) {
+  const file = e.target.files?.[0];
+  e.target.value = "";
+  if (!file) return;
+  error.value = "";
+  uploadingKey.value = "promo";
+  try {
+    const data = await api.uploadQuizMedia(file);
+    content.promo.media = data.url;
+  } catch (err) {
+    error.value = err.message || "Failed to upload file";
+  } finally {
+    uploadingKey.value = "";
+  }
 }
 
 // key: "cover" or a question index; onDone receives the uploaded path.
@@ -261,19 +276,31 @@ const inputCls = "border border-slate-300 rounded-md px-2 py-1.5 text-sm w-full"
         <ArticleImage :src="content.images?.cover" alt="Cover preview" aspect="aspect-[16/10]" />
       </div>
 
-      <!-- Result ad -->
+      <!-- Partner block of this quiz (result screen) -->
       <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 grid grid-cols-1 md:grid-cols-[2fr_1fr] gap-4 items-start">
-        <div class="flex flex-col gap-1">
-          <label class="text-xs font-medium text-slate-600">Partner ad on the result screen</label>
-          <select :class="inputCls" v-model="content.promo.adId">
-            <option value="">Random in-content ad (default)</option>
-            <option v-for="a in ads" :key="a.id" :value="a.id">
-              #{{ a.id.slice(0, 4) }} · {{ a.category }} · {{ a.countries.length ? a.countries.join(", ") : "all countries" }} · {{ a.partnerUrl.replace(/^https?:\/\//, "").slice(0, 40) }}
-            </option>
-          </select>
-          <p class="text-xs text-slate-400 mt-1">Pick a wide-banner ad that matches the quiz topic (e.g. a betting partner for a football quiz). It is shown under the tier's call-to-action; clicks are tracked like any other ad. Falls back to a random ad if the pinned one is inactive.</p>
+        <div class="flex flex-col gap-3">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-800">Partner block on the result screen</h3>
+            <p class="text-xs text-slate-400 mt-1">Specific to this quiz (e.g. a betting partner for a football quiz). Shown under each result's call-to-action: the image or video is a link, followed by a button. Leave both empty to show no partner block.</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <label class="inline-flex cursor-pointer items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              {{ uploadingKey === "promo" ? "Uploading..." : content.promo?.media ? "Change file" : "Upload image or video" }}
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml,video/mp4,video/webm" class="hidden" :disabled="uploadingKey === 'promo'" @change="handlePromoUpload" />
+            </label>
+            <button v-if="content.promo?.media" type="button" class="text-xs text-red-600 hover:underline" @click="content.promo.media = ''">Remove</button>
+            <span class="text-xs text-slate-500 truncate">{{ content.promo?.media || "No file selected (image or .mp4/.webm video, max 30 MB)" }}</span>
+          </div>
+          <input :class="inputCls" v-model="content.promo.url" placeholder="Partner link, e.g. https://partner.com/?ref=123" maxlength="1024" />
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-medium text-slate-600">Button text ({{ localeLabels[activeLocale] ?? activeLocale }}, one per language, same for all results)</label>
+            <input :class="inputCls" v-model="current.promoButton" placeholder="e.g. “Play now” (optional, default: “Learn more”)" maxlength="60" />
+          </div>
         </div>
-        <img v-if="selectedAd" :src="selectedAd.imageUrl" alt="Ad preview" class="w-full rounded-lg bg-slate-100 object-contain" />
+        <template v-if="content.promo?.media">
+          <video v-if="isVideo(content.promo.media)" :src="content.promo.media" autoplay muted loop playsinline class="w-full rounded-lg bg-slate-900 object-contain"></video>
+          <img v-else :src="content.promo.media" alt="Partner preview" class="w-full rounded-lg bg-slate-100 object-contain" />
+        </template>
       </div>
 
       <!-- Language tabs -->

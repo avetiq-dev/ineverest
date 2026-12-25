@@ -130,11 +130,12 @@ export function emptyQuizContent(type, locales) {
     questions: [{ correct: type === "scored" ? 0 : null, options: [{ result: type === "scored" ? null : 0 }, { result: type === "scored" ? null : 1 }] }],
     results: Array.from({ length: resultCount }, (_, j) => ({ minPercent: type === "scored" ? TIER_PERCENTS[j] : null })),
   };
-  const content = { images: { cover: "", questions: [""] }, structure, promo: { adId: "" } };
+  const content = { images: { cover: "", questions: [""] }, structure, promo: { media: "", url: "" } };
   for (const l of locales) {
     content[l] = {
       title: "",
       intro: "",
+      promoButton: "",
       questions: Array.from({ length: questionCount }, () => ({ text: "", explanation: "", options: [{ text: "" }, { text: "" }] })),
       results: Array.from({ length: resultCount }, () => ({ title: "", description: "", cta: "" })),
     };
@@ -147,7 +148,7 @@ export function emptyQuizContent(type, locales) {
 export function hydrateQuizContent(raw, type, locales) {
   const content = parseJson(raw, null) ?? emptyQuizContent(type, locales);
   const qs = content.structure.questions;
-  content.promo = { adId: content.promo?.adId ?? "" };
+  content.promo = { media: content.promo?.media ?? "", url: content.promo?.url ?? "" };
   content.images = { cover: "", ...(content.images ?? {}) };
   content.images.questions = qs.map((_, i) => content.images.questions?.[i] ?? "");
   if (type === "scored") {
@@ -159,6 +160,7 @@ export function hydrateQuizContent(raw, type, locales) {
     const c = (content[l] ??= { title: "", intro: "", questions: [], results: [] });
     c.title ??= "";
     c.intro ??= "";
+    c.promoButton ??= "";
     c.questions = qs.map((q, i) => ({
       text: c.questions?.[i]?.text ?? "",
       explanation: c.questions?.[i]?.explanation ?? "",

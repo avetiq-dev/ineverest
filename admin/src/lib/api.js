@@ -62,6 +62,12 @@ export const api = {
     return request("/articles/upload", { method: "POST", body: formData });
   },
 
+  uploadQuizMedia: (file) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    return request("/quiz-media/upload", { method: "POST", body: formData });
+  },
+
   getQuizCategories: () => request("/quiz-categories"),
   createQuizCategory: (payload) => request("/quiz-categories", { method: "POST", body: payload }),
   updateQuizCategory: (id, payload) => request(`/quiz-categories/${id}`, { method: "PUT", body: payload }),

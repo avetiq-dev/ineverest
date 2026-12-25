@@ -3,7 +3,6 @@ import { escapeHtml } from "./util.js";
 import { quizSummary } from "../lib/quiz.js";
 import { renderQuizCard } from "./quizCard.js";
 import { renderChips } from "./sectionNav.js";
-import { pickAd, renderInContentAd } from "./ads.js";
 
 export async function loadQuizSummaries(db, tenant, locale, { categoryId = null, excludeId = null, limit = null } = {}) {
   const where = ["published = 1"];
@@ -61,12 +60,8 @@ export async function renderQuizzesIndex({ db, tenant, locale, base, ip, country
   if (!quizzes.length) {
     grid = `<p class="text-slate-500 dark:text-slate-400 py-10">${escapeHtml(t(locale, "no_quizzes", dl))}</p>`;
   } else {
-    // In-content ad after the first row of cards.
+    // No article ads on quiz pages: a quiz's partner block lives in its own result screen.
     grid = quizGrid({ locale, tenant, base, quizzes, quizCategoriesById });
-    if (adsAllowed && quizzes.length > 3) {
-      const ad = await pickAd(db, ip, "in_content", "banner_wide", country);
-      grid += `<div class="mt-6">${renderInContentAd(ad, locale, labels)}</div>`;
-    }
   }
 
   const title = category ? category.name : t(locale, "seo_quizzes_title", dl);

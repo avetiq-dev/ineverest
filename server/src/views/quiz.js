@@ -2,10 +2,7 @@ import { statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { t } from "../lib/i18n.js";
 import { escapeHtml, truncate } from "./util.js";
-import { pickQuizLocale, completeLocales } from "../lib/quiz.js";
-import { pickAd, renderInContentAd } from "./ads.js";
-import { isBlacklistedIp } from "../lib/geo.js";
-import { withCountryUrl } from "../lib/adSelect.js";
+import { pickQuizLocale, completeLocales, mediaKind } from "../lib/quiz.js";
 
 // Cache-bust /quiz.js (served with a 1h max-age) so a changed player script
 // never runs against newer server-rendered markup.
@@ -28,14 +25,6 @@ const CHECK_MARK =
 // HTML comment openers.
 function jsonForScript(obj) {
   return JSON.stringify(obj).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
-}
-
-async function pickResultAd(db, ip, country, pinnedId) {
-  if (pinnedId && !(await isBlacklistedIp(db, ip))) {
-    const [rows] = await db.query("SELECT * FROM Ad WHERE id = ? AND active = 1 LIMIT 1", [pinnedId]);
-    if (rows[0]) return withCountryUrl(rows[0], country);
-  }
-  return pickAd(db, ip, "in_content", "banner_wide", country);
 }
 
 export async function renderQuiz({ db, tenant, locale, base, ip, country, adsAllowed, labels, slug, quizCategoriesById }) {
@@ -67,11 +56,24 @@ export async function renderQuiz({ db, tenant, locale, base, ip, country, adsAll
   // quiz text follows contentLocale (fallback when not translated).
   const ui = (k) => t(contentLocale, k, dl);
 
-  // One ad per quiz view, shown on the result screen under the tier's CTA.
-  // A quiz can pin a specific (e.g. topic-matching partner) ad; otherwise, or
-  // when it is inactive/removed or the visitor is blacklisted, a random one.
-  const ad = adsAllowed ? await pickResultAd(db, ip, country, content.promo?.adId) : null;
-  const adHtml = ad ? renderInContentAd(ad, locale, labels) : "";
+  // Partner block of THIS quiz (own uploaded image + link, set in the quiz
+  // editor): shown on the result screen under the tier's CTA. Not an Ad row and
+  // never an article ad, so it needs no ad-country/blacklist logic.
+  const promo = content.promo?.media && content.promo?.url && mediaKind(content.promo.media) ? content.promo : null;
+  const partnerHref = promo ? escapeHtml(promo.url) : "";
+  const adHtml = promo
+    ? `
+      <div class="flex flex-col gap-1">
+        <span class="self-start text-[10px] font-semibold uppercase tracking-widest text-slate-400 dark:text-slate-500">${escapeHtml(labels.ad_placeholder)}</span>
+        <a href="${partnerHref}" class="block" rel="sponsored noopener noreferrer" target="_blank">
+          ${
+            mediaKind(promo.media) === "video"
+              ? `<video src="${escapeHtml(promo.media)}" autoplay muted loop playsinline preload="metadata" disablepictureinpicture class="w-full max-h-64 rounded-lg bg-slate-900 object-contain hover:opacity-90 transition-opacity"></video>`
+              : `<img src="${escapeHtml(promo.media)}" alt="" loading="lazy" class="w-full aspect-[768/192] max-h-48 rounded-lg bg-slate-100 object-contain hover:opacity-90 transition-opacity" />`
+          }
+        </a>
+      </div>`
+    : "";
 
   const questions = loc.questions
     .map((q, i) => {
@@ -97,8 +99,9 @@ export async function renderQuiz({ db, tenant, locale, base, ip, country, adsAll
   const config = {
     type,
     total,
-    hasAd: Boolean(ad),
+    hasAd: Boolean(promo),
     thresholds: structure.results.map((r) => r.minPercent),
+    promoButton: loc.promoButton || "",
     results: loc.results.map((r) => ({ title: r.title, description: r.description, cta: r.cta })),
     labels: {
       questionOf: ui("quiz_question_of"),
@@ -111,6 +114,7 @@ export async function renderQuiz({ db, tenant, locale, base, ip, country, adsAll
       resultLabel: ui("quiz_result_label"),
       answersTitle: ui("quiz_answers_title"),
       details: ui("quiz_details"),
+      adButton: ui("quiz_ad_button"),
       close: ui("quiz_close"),
       copyLink: t(contentLocale, "share_copy_link", dl),
       copied: t(contentLocale, "share_copied", dl),
@@ -156,7 +160,7 @@ export async function renderQuiz({ db, tenant, locale, base, ip, country, adsAll
         </div>
       </div>
       <div data-result hidden tabindex="-1" class="outline-none text-center [&[hidden]]:hidden"></div>
-      ${ad ? `<template data-ad-template>${adHtml}</template>` : ""}
+      ${promo ? `<template data-ad-template>${adHtml}<a data-ad-button href="${partnerHref}" rel="sponsored noopener noreferrer" target="_blank" class="mt-3 inline-flex w-full sm:w-auto items-center justify-center rounded-lg bg-emerald-600 px-8 py-3 text-base font-bold text-white shadow-sm hover:bg-emerald-700 transition-colors"></a></template>` : ""}
     </div>
     <script type="application/json" data-quiz-config>${jsonForScript(config)}</script>
     <script src="/quiz.js?v=${quizScriptVersion()}" defer></script>`;

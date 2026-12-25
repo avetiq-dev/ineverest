@@ -170,29 +170,39 @@
     return dlg;
   }
 
-  // Circular percentage gauge (SVG), colour follows the tier.
-  var SVG_NS = "http://www.w3.org/2000/svg";
-  function buildRing(pct, tier) {
-    var colors = ["text-red-500", "text-amber-500", "text-sky-500", "text-emerald-500"];
-    var r = 42, c = 2 * Math.PI * r;
-    var box = el("div", "relative mx-auto h-28 w-28 shrink-0");
-    var svg = document.createElementNS(SVG_NS, "svg");
-    svg.setAttribute("viewBox", "0 0 100 100");
-    svg.setAttribute("class", "h-full w-full -rotate-90");
-    svg.setAttribute("aria-hidden", "true");
-    [["text-slate-200 dark:text-slate-700", c], [colors[tier] || colors[0], c * (1 - pct / 100)]].forEach(function (p) {
-      var circle = document.createElementNS(SVG_NS, "circle");
-      circle.setAttribute("cx", "50"); circle.setAttribute("cy", "50"); circle.setAttribute("r", String(r));
-      circle.setAttribute("fill", "none"); circle.setAttribute("stroke", "currentColor");
-      circle.setAttribute("stroke-width", "9"); circle.setAttribute("stroke-linecap", "round");
-      circle.setAttribute("stroke-dasharray", String(c));
-      circle.setAttribute("stroke-dashoffset", String(p[1]));
-      circle.setAttribute("class", p[0]);
-      svg.appendChild(circle);
-    });
-    box.appendChild(svg);
-    box.appendChild(el("span", "absolute inset-0 flex items-center justify-center text-2xl font-extrabold text-slate-900 dark:text-slate-100", pct + "%"));
-    return box;
+  // Percentage display: big tier-coloured number, thin progress bar, score line.
+  function buildGauge(pct, tier, score) {
+    var text = ["text-red-500", "text-amber-500", "text-sky-500", "text-emerald-500"];
+    var bar = ["bg-red-500", "bg-amber-500", "bg-sky-500", "bg-emerald-500"];
+    var wrap = el("div", "mx-auto w-full max-w-xs text-center");
+    var num = el("div", "text-7xl font-extrabold leading-none tracking-tight tabular-nums " + (text[tier] || text[0]), "0%");
+    wrap.appendChild(num);
+    var track = el("div", "mt-4 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700");
+    var fill = el("div", "h-full w-0 rounded-full " + (bar[tier] || bar[0]));
+    fill.style.transition = "width 1s cubic-bezier(.22,1,.36,1)";
+    track.appendChild(fill);
+    wrap.appendChild(track);
+    wrap.appendChild(el("p", "mt-3 text-sm font-medium text-slate-500 dark:text-slate-400", fmt(L.score, { score: score, total: total })));
+
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce || !window.requestAnimationFrame) {
+      fill.style.transition = "none";
+      fill.style.width = pct + "%";
+      num.textContent = pct + "%";
+    } else {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () { fill.style.width = pct + "%"; });
+      });
+      var t0 = null, dur = 1000;
+      var step = function (ts) {
+        if (t0 === null) t0 = ts;
+        var k = Math.min(1, (ts - t0) / dur);
+        num.textContent = Math.round(pct * (1 - Math.pow(1 - k, 3))) + "%";
+        if (k < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+    return wrap;
   }
 
   function showResult() {
@@ -204,12 +214,11 @@
       var score = scoreOf();
       var pct = percentOf(score);
       var tier = cfg.results.indexOf(r);
-      resultBox.appendChild(buildRing(pct, tier));
-      resultBox.appendChild(el("p", "mt-3 text-sm font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-400", fmt(L.score, { score: score, total: total })));
+      resultBox.appendChild(buildGauge(pct, tier, score));
     } else {
       resultBox.appendChild(el("p", "text-sm font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-400", L.resultLabel));
     }
-    resultBox.appendChild(el("h2", "mt-2 text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 leading-tight", r.title));
+    resultBox.appendChild(el("h2", "mt-5 text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 leading-tight", r.title));
     if (r.description) resultBox.appendChild(el("p", "mx-auto mt-3 max-w-xl text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line", r.description));
 
     // Tier call-to-action, then the ad it points at.
@@ -217,6 +226,8 @@
       var promo = el("div", "mx-auto mt-6 max-w-xl");
       if (r.cta) promo.appendChild(el("p", "mb-3 text-lg font-bold text-slate-900 dark:text-slate-100 leading-snug", r.cta));
       promo.appendChild(adTpl.content.cloneNode(true));
+      var adBtn = promo.querySelector("[data-ad-button]");
+      if (adBtn) adBtn.textContent = cfg.promoButton || L.adButton;
       resultBox.appendChild(promo);
     }
 

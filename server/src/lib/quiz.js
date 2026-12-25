@@ -3,8 +3,10 @@
 //
 // Quiz.content JSON:
 //   images: { cover, questions: [path|""] }   <- shared by all languages
-//   promo: { adId }                       <- optional Ad shown on the result
-//                                            screen (else a random in_content ad)
+//   promo: { media, url }                 <- optional partner block of THIS quiz, shown
+//                                            on the result screen: uploaded image OR video
+//                                            (.mp4/.webm) + link
+//                                            (not an Ad row; never an article ad)
 //   structure: {                          <- language-neutral scoring data
 //     questions: [{ correct, options: [{ result }] }],
 //     results:   [{ minPercent }]
@@ -12,7 +14,8 @@
 //   <locale>: {                           <- text only
 //     title, intro,
 //     questions: [{ text, explanation, options: [{ text }] }],
-//     results:   [{ title, description, cta }]   (cta = line shown above the ad)
+//     promoButton: "text"              (label of the quiz's partner button, optional)
+//     results:   [{ title, description, cta }]   (cta = line shown above the partner block)
 //   }
 // `scored` quizzes use questions[].correct (index of the right option) and
 // have exactly four result tiers, picked by the percentage of correct answers
@@ -37,7 +40,19 @@ export const LIMITS = {
   resultTitle: 200,
   resultDescription: 2000,
   cta: 300,
+  promoButton: 60,
 };
+
+export const IMAGE_EXTS = ["jpg", "jpeg", "png", "webp", "gif", "svg"];
+export const VIDEO_EXTS = ["mp4", "webm"];
+
+// "image" | "video" | null from an uploaded file path's extension.
+export function mediaKind(p) {
+  const ext = typeof p === "string" ? p.split(".").pop().toLowerCase() : "";
+  if (IMAGE_EXTS.includes(ext)) return "image";
+  if (VIDEO_EXTS.includes(ext)) return "video";
+  return null;
+}
 
 export const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -100,13 +115,14 @@ export function normalizeQuizContent(type, content, locales) {
       questions: structure.questions.map((_, i) => img(content.images?.questions?.[i])),
     },
     structure,
-    promo: { adId: text(content.promo?.adId, 64) },
+    promo: { media: img(content.promo?.media), url: text(content.promo?.url, 1024) },
   };
   for (const l of locales) {
     const src = content[l] && typeof content[l] === "object" ? content[l] : {};
     out[l] = {
       title: text(src.title, LIMITS.title),
       intro: text(src.intro, LIMITS.intro),
+      promoButton: text(src.promoButton, LIMITS.promoButton),
       questions: structure.questions.map((q, i) => {
         const sq = src.questions?.[i] ?? {};
         return {
