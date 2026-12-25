@@ -25,8 +25,8 @@ CREATE TABLE IF NOT EXISTS `Article` (
 -- the article side is untouched. `type`: 'scored' (right/wrong answers ->
 -- score tiers) or 'personality' (answers map to a result). `content` JSON:
 -- { images:{cover}, structure:{questions:[{correct,options:[{result}]}],
--- results:[{minScore}]}, <locale>:{title,intro,questions:[{text,explanation,
--- options:[{text}]}],results:[{title,description}]} } - language-neutral
+-- results:[{minPercent}]}, <locale>:{title,intro,questions:[{text,explanation,
+-- options:[{text}]}],results:[{title,description,cta}]} } - language-neutral
 -- scoring data lives in `structure`, all text per locale.
 CREATE TABLE IF NOT EXISTS `QuizCategory` (
   `id` VARCHAR(64) PRIMARY KEY,

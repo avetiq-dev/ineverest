@@ -4,7 +4,7 @@ import { useRoute } from "vue-router";
 import { api } from "../lib/api.js";
 import { adminHref } from "../lib/url.js";
 import { authState } from "../lib/auth.js";
-import { emptyQuizContent, hydrateQuizContent, localeLabels, parseJson, quizLocaleStatus } from "../lib/content.js";
+import { emptyQuizContent, hydrateQuizContent, localeLabels, parseJson, quizLocaleStatus, TIER_LABELS } from "../lib/content.js";
 import ArticleImage from "../components/ArticleImage.vue";
 
 // Server-side limits live in server/src/lib/quiz.js (LIMITS).
@@ -149,17 +149,13 @@ function removeOption(i, k) {
 
 // --- results ---------------------------------------------------------------
 function addResult() {
-  if (structure.value.results.length >= MAX_RESULTS) return;
-  const scores = structure.value.results.map((r) => Number(r.minScore) || 0);
-  structure.value.results.push({
-    minScore: isScored.value ? Math.min(Math.max(0, ...scores) + 1, structure.value.questions.length) : null,
-  });
-  for (const l of locales) content[l].results.push({ title: "", description: "" });
+  if (isScored.value || structure.value.results.length >= MAX_RESULTS) return;
+  structure.value.results.push({ minPercent: null });
+  for (const l of locales) content[l].results.push({ title: "", description: "", cta: "" });
 }
 
 function removeResult(j) {
-  const min = isScored.value ? 1 : 2;
-  if (structure.value.results.length <= min) return;
+  if (isScored.value || structure.value.results.length <= 2) return;
   if (!confirm(`Remove result ${j + 1} in all languages?`)) return;
   structure.value.results.splice(j, 1);
   for (const l of locales) content[l].results.splice(j, 1);
@@ -364,24 +360,21 @@ const inputCls = "border border-slate-300 rounded-md px-2 py-1.5 text-sm w-full"
       <div class="flex flex-col gap-4">
         <div class="flex items-center justify-between">
           <h2 class="text-lg font-semibold text-slate-800">Results ({{ structure.results.length }})</h2>
-          <button type="button" @click="addResult" :disabled="structure.results.length >= MAX_RESULTS" class="text-sm font-semibold text-indigo-600 hover:underline disabled:opacity-40">+ Add result</button>
+          <button v-if="!isScored" type="button" @click="addResult" :disabled="structure.results.length >= MAX_RESULTS" class="text-sm font-semibold text-indigo-600 hover:underline disabled:opacity-40">+ Add result</button>
         </div>
         <p class="-mt-2 text-xs text-slate-500">
-          <template v-if="isScored">Each result applies from the given score up to the next one. One result must start at 0, and scores must be unique (max score = {{ structure.questions.length }}).</template>
+          <template v-if="isScored">Four fixed tiers, chosen by the percentage of correct answers. Each tier has its own text and a call-to-action line shown above the ad.</template>
           <template v-else>The result with the most votes wins; ties go to the earlier result in this list. At least 2 results.</template>
         </p>
 
         <div v-for="(r, j) in structure.results" :key="j" class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 flex flex-col gap-3">
           <div class="flex items-center justify-between gap-2">
-            <p class="text-sm font-semibold text-slate-700">Result {{ j + 1 }}</p>
-            <button type="button" class="text-xs text-red-600 hover:underline disabled:opacity-30" :disabled="structure.results.length <= (isScored ? 1 : 2)" @click="removeResult(j)">Remove</button>
-          </div>
-          <div v-if="isScored" class="flex flex-col gap-1 max-w-[10rem]">
-            <label class="text-xs font-medium text-slate-600">From score</label>
-            <input type="number" min="0" :max="structure.questions.length" step="1" :class="inputCls" v-model.number="r.minScore" required />
+            <p class="text-sm font-semibold text-slate-700">{{ isScored ? TIER_LABELS[j] : `Result ${j + 1}` }}</p>
+            <button v-if="!isScored" type="button" class="text-xs text-red-600 hover:underline disabled:opacity-30" :disabled="structure.results.length <= 2" @click="removeResult(j)">Remove</button>
           </div>
           <input :class="inputCls" v-model="current.results[j].title" placeholder="Result title" maxlength="200" />
           <textarea :class="inputCls" rows="3" v-model="current.results[j].description" placeholder="Result description (optional)" maxlength="2000"></textarea>
+          <input :class="inputCls" v-model="current.results[j].cta" placeholder="Call-to-action above the ad, e.g. “Your results are good — want to try earning real money?” (optional)" maxlength="300" />
         </div>
       </div>
 

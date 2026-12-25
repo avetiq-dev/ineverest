@@ -5,18 +5,23 @@
 //   images: { cover, questions: [path|""] }   <- shared by all languages
 //   structure: {                          <- language-neutral scoring data
 //     questions: [{ correct, options: [{ result }] }],
-//     results:   [{ minScore }]
+//     results:   [{ minPercent }]
 //   }
 //   <locale>: {                           <- text only
 //     title, intro,
 //     questions: [{ text, explanation, options: [{ text }] }],
-//     results:   [{ title, description }]
+//     results:   [{ title, description, cta }]   (cta = line shown above the ad)
 //   }
 // `scored` quizzes use questions[].correct (index of the right option) and
-// results[].minScore (a result applies from that score up); `personality`
-// quizzes use options[].result (index of the result the option votes for).
+// have exactly four result tiers, picked by the percentage of correct answers
+// (TIER_PERCENTS); `personality` quizzes use options[].result (index of the
+// result the option votes for).
 
 export const QUIZ_TYPES = ["scored", "personality"];
+
+// Scored quizzes: tier j applies from TIER_PERCENTS[j] % of correct answers
+// up to the next tier (many mistakes -> about half -> good -> almost perfect).
+export const TIER_PERCENTS = [0, 40, 65, 95];
 
 export const LIMITS = {
   questions: 50,
@@ -29,6 +34,7 @@ export const LIMITS = {
   explanation: 1000,
   resultTitle: 200,
   resultDescription: 2000,
+  cta: 300,
 };
 
 export const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -46,14 +52,11 @@ function normalizeStructure(type, raw) {
   const rs = raw?.results;
   if (!Array.isArray(qs) || qs.length < 1) return fail("A quiz needs at least one question");
   if (qs.length > LIMITS.questions) return fail(`A quiz can have at most ${LIMITS.questions} questions`);
-  if (!Array.isArray(rs)) return fail("results are required");
-  if (rs.length > LIMITS.results) return fail(`A quiz can have at most ${LIMITS.results} results`);
+  if (type === "personality" && !Array.isArray(rs)) return fail("results are required");
+  if (type === "personality" && rs.length > LIMITS.results) return fail(`A quiz can have at most ${LIMITS.results} results`);
 
-  if (type === "scored") {
-    if (rs.length < 1) return fail("A scored quiz needs at least one result");
-  } else if (rs.length < 2) {
-    return fail("A personality quiz needs at least two results");
-  }
+  // Scored quizzes always have the four fixed tiers, whatever the client sent.
+  if (type === "personality" && rs.length < 2) return fail("A personality quiz needs at least two results");
 
   const questions = [];
   for (let i = 0; i < qs.length; i++) {
@@ -73,20 +76,8 @@ function normalizeStructure(type, raw) {
     }
   }
 
-  const results = [];
-  if (type === "scored") {
-    const seen = new Set();
-    for (let j = 0; j < rs.length; j++) {
-      const min = rs[j]?.minScore;
-      if (!isInt(min, 0, qs.length)) return fail(`Result ${j + 1}: "from score" must be between 0 and ${qs.length}`);
-      if (seen.has(min)) return fail(`Result ${j + 1}: two results start at score ${min}`);
-      seen.add(min);
-      results.push({ minScore: min });
-    }
-    if (!seen.has(0)) return fail("One result must start at score 0, so every score has a result");
-  } else {
-    for (let j = 0; j < rs.length; j++) results.push({ minScore: null });
-  }
+  const results =
+    type === "scored" ? TIER_PERCENTS.map((minPercent) => ({ minPercent })) : rs.map(() => ({ minPercent: null }));
   return { value: { questions, results } };
 }
 
@@ -124,6 +115,7 @@ export function normalizeQuizContent(type, content, locales) {
       results: structure.results.map((_, j) => ({
         title: text(src.results?.[j]?.title, LIMITS.resultTitle),
         description: text(src.results?.[j]?.description, LIMITS.resultDescription),
+        cta: text(src.results?.[j]?.cta, LIMITS.cta),
       })),
     };
   }
