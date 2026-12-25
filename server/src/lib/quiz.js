@@ -2,7 +2,7 @@
 // and the public pages (locale picking, summaries).
 //
 // Quiz.content JSON:
-//   images: { cover }
+//   images: { cover, questions: [path|""] }   <- shared by all languages
 //   structure: {                          <- language-neutral scoring data
 //     questions: [{ correct, options: [{ result }] }],
 //     results:   [{ minScore }]
@@ -100,8 +100,12 @@ export function normalizeQuizContent(type, content, locales) {
   if (s.error) return s;
   const structure = s.value;
 
+  const img = (v) => (typeof v === "string" ? v.trim() : "");
   const out = {
-    images: { cover: typeof content.images?.cover === "string" ? content.images.cover.trim() : "" },
+    images: {
+      cover: img(content.images?.cover),
+      questions: structure.questions.map((_, i) => img(content.images?.questions?.[i])),
+    },
     structure,
   };
   for (const l of locales) {

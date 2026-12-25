@@ -125,7 +125,7 @@ export function emptyQuizContent(type, locales) {
     questions: [{ correct: type === "scored" ? 0 : null, options: [{ result: type === "scored" ? null : 0 }, { result: type === "scored" ? null : 1 }] }],
     results: Array.from({ length: resultCount }, () => ({ minScore: type === "scored" ? 0 : null })),
   };
-  const content = { images: { cover: "" }, structure };
+  const content = { images: { cover: "", questions: [""] }, structure };
   for (const l of locales) {
     content[l] = {
       title: "",
@@ -141,8 +141,9 @@ export function emptyQuizContent(type, locales) {
 // the editor can always bind to content[locale].
 export function hydrateQuizContent(raw, type, locales) {
   const content = parseJson(raw, null) ?? emptyQuizContent(type, locales);
-  content.images = { cover: "", ...(content.images ?? {}) };
   const qs = content.structure.questions;
+  content.images = { cover: "", ...(content.images ?? {}) };
+  content.images.questions = qs.map((_, i) => content.images.questions?.[i] ?? "");
   const rs = content.structure.results;
   for (const l of locales) {
     const c = (content[l] ??= { title: "", intro: "", questions: [], results: [] });

@@ -114,9 +114,8 @@ async function parseQuizBody(req) {
   const normalized = normalizeQuizContent(type, content, req.tenant.locales);
   if (normalized.error) return { error: normalized.error };
   const clean = normalized.value;
-  if (clean.images.cover && !isLocalUploadPath(clean.images.cover)) {
-    return { error: `Images must be uploaded files, not URLs: ${clean.images.cover}` };
-  }
+  const badImage = [clean.images.cover, ...clean.images.questions].find((u) => u && !isLocalUploadPath(u));
+  if (badImage) return { error: `Images must be uploaded files, not URLs: ${badImage}` };
 
   const isPublished = !!published;
   if (isPublished && completeLocales(clean, req.tenant.locales).length === 0) {

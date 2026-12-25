@@ -45,6 +45,7 @@ export async function renderQuiz({ db, tenant, locale, base, ip, country, adsAll
   const questions = loc.questions
     .map((q, i) => {
       const sq = structure.questions[i];
+      const qImage = content.images?.questions?.[i] || "";
       const options = q.options
         .map(
           (o, k) => `<li><button type="button" data-option data-index="${k}"${type === "personality" ? ` data-result="${sq.options[k].result}"` : ""} class="${CHOICE_CLASS}">${escapeHtml(o.text)}</button></li>`
@@ -53,6 +54,7 @@ export async function renderQuiz({ db, tenant, locale, base, ip, country, adsAll
       return `
         <section data-question data-index="${i}"${type === "scored" ? ` data-correct="${sq.correct}"` : ""}${i > 0 ? " hidden" : ""}>
           <h2 class="text-xl font-bold text-slate-900 dark:text-slate-100 mb-4 leading-snug">${escapeHtml(q.text)}</h2>
+          ${qImage ? `<img src="${escapeHtml(qImage)}" alt="" decoding="async"${i > 0 ? ' loading="lazy"' : ""} class="mb-4 max-h-80 w-full rounded-lg object-cover" />` : ""}
           <ul class="flex flex-col gap-2.5">${options}</ul>
           ${q.explanation ? `<p data-explanation hidden class="mt-4 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHtml(q.explanation)}</p>` : ""}
         </section>`;
@@ -81,7 +83,7 @@ export async function renderQuiz({ db, tenant, locale, base, ip, country, adsAll
   const btn = "inline-flex items-center justify-center rounded-lg px-5 py-2.5 text-sm font-semibold transition-colors";
 
   const quizBlock = `
-    <div data-quiz data-type="${type}" data-total="${total}" class="mt-8 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-5 sm:p-8">
+    <div data-quiz data-type="${type}" data-total="${total}" class="scroll-mt-20 mt-8 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-5 sm:p-8">
       <div data-progress>
         <p data-progress-label class="text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">${escapeHtml(progressText)}</p>
         <div class="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="0" data-progress-track>

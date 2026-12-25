@@ -57,6 +57,9 @@
     nextBtn.textContent = i === total - 1 ? L.seeResult : L.next;
     var first = questions[i].querySelector("[data-option]");
     if (first && i > 0) first.focus({ preventScroll: true });
+    // Questions can have different heights (images): if the card's top is
+    // scrolled out of view, bring it back so the new question is visible.
+    if (i > 0 && root.getBoundingClientRect().top < 0) root.scrollIntoView({ block: "start" });
   }
 
   function answer(btn) {

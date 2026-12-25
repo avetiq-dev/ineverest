@@ -25,7 +25,7 @@ const content = reactive(emptyQuizContent("scored", locales));
 const activeLocale = ref(locales[0]);
 const error = ref("");
 const saving = ref(false);
-const uploading = ref(false);
+const uploadingKey = ref("");
 const loading = ref(!!quizId.value);
 
 const isScored = computed(() => type.value === "scored");
@@ -78,19 +78,20 @@ function changeType(next) {
   replaceContent(fresh);
 }
 
-async function handleCoverUpload(e) {
+// key: "cover" or a question index; onDone receives the uploaded path.
+async function handleImageUpload(e, key, onDone) {
   const file = e.target.files?.[0];
   e.target.value = "";
   if (!file) return;
   error.value = "";
-  uploading.value = true;
+  uploadingKey.value = String(key);
   try {
     const data = await api.uploadArticleImage(file);
-    content.images.cover = data.imageUrl;
+    onDone(data.imageUrl);
   } catch (err) {
     error.value = err.message || "Failed to upload image";
   } finally {
-    uploading.value = false;
+    uploadingKey.value = "";
   }
 }
 
@@ -101,6 +102,7 @@ function addQuestion() {
     correct: isScored.value ? 0 : null,
     options: [0, 1].map((k) => ({ result: isScored.value ? null : Math.min(k, structure.value.results.length - 1) })),
   });
+  content.images.questions.push("");
   for (const l of locales) {
     content[l].questions.push({ text: "", explanation: "", options: [{ text: "" }, { text: "" }] });
   }
@@ -110,6 +112,7 @@ function removeQuestion(i) {
   if (structure.value.questions.length <= 1) return;
   if (!confirm(`Remove question ${i + 1} in all languages?`)) return;
   structure.value.questions.splice(i, 1);
+  content.images.questions.splice(i, 1);
   for (const l of locales) content[l].questions.splice(i, 1);
 }
 
@@ -118,6 +121,8 @@ function moveQuestion(i, dir) {
   const qs = structure.value.questions;
   if (j < 0 || j >= qs.length) return;
   [qs[i], qs[j]] = [qs[j], qs[i]];
+  const imgs = content.images.questions;
+  [imgs[i], imgs[j]] = [imgs[j], imgs[i]];
   for (const l of locales) {
     const arr = content[l].questions;
     [arr[i], arr[j]] = [arr[j], arr[i]];
@@ -245,8 +250,8 @@ const inputCls = "border border-slate-300 rounded-md px-2 py-1.5 text-sm w-full"
           <label class="text-xs font-medium text-slate-600">Cover image (shared by all languages)</label>
           <div class="flex items-center gap-2">
             <label class="shrink-0 text-xs font-semibold text-indigo-600 border border-indigo-200 rounded-md px-3 py-1.5 cursor-pointer hover:bg-indigo-50">
-              {{ uploading ? "Uploading..." : content.images?.cover ? "Change file" : "Upload file" }}
-              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml" class="hidden" :disabled="uploading" @change="handleCoverUpload" />
+              {{ uploadingKey === "cover" ? "Uploading..." : content.images?.cover ? "Change file" : "Upload file" }}
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml" class="hidden" :disabled="uploadingKey === 'cover'" @change="handleImageUpload($event, 'cover', (u) => (content.images.cover = u))" />
             </label>
             <span class="text-xs text-slate-500 truncate">{{ content.images?.cover || "No file selected" }}</span>
             <button v-if="content.images?.cover" type="button" class="text-xs text-red-600 hover:underline" @click="content.images.cover = ''">Remove</button>
@@ -309,6 +314,21 @@ const inputCls = "border border-slate-300 rounded-md px-2 py-1.5 text-sm w-full"
           </div>
 
           <input :class="inputCls" v-model="current.questions[i].text" placeholder="Question text" maxlength="500" />
+
+          <div class="grid grid-cols-1 sm:grid-cols-[1fr_8rem] gap-3 items-center">
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-medium text-slate-600">Question image (optional, shared by all languages)</label>
+              <div class="flex items-center gap-2">
+                <label class="shrink-0 text-xs font-semibold text-indigo-600 border border-indigo-200 rounded-md px-3 py-1.5 cursor-pointer hover:bg-indigo-50">
+                  {{ uploadingKey === String(i) ? "Uploading..." : content.images.questions[i] ? "Change file" : "Upload file" }}
+                  <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml" class="hidden" :disabled="uploadingKey === String(i)" @change="handleImageUpload($event, i, (u) => (content.images.questions[i] = u))" />
+                </label>
+                <span class="text-xs text-slate-500 truncate">{{ content.images.questions[i] || "No file selected" }}</span>
+                <button v-if="content.images.questions[i]" type="button" class="text-xs text-red-600 hover:underline" @click="content.images.questions[i] = ''">Remove</button>
+              </div>
+            </div>
+            <ArticleImage :src="content.images.questions[i]" :alt="`Question ${i + 1} image`" aspect="aspect-[16/10]" />
+          </div>
 
           <div class="flex flex-col gap-2">
             <p class="text-xs font-medium text-slate-600">
