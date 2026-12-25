@@ -154,6 +154,11 @@ async function loadLayoutContext(req, res) {
   };
 }
 
+// The quizzes section never shows the sitewide (article) ads: no top/bottom
+// bars, sidebars or full-page/rewarded overlays. A quiz carries its own
+// partner block on the result screen instead.
+const NO_ADS = { topAd: null, bottomAd: null, leftAd: null, rightAd: null, fullPageAd: null, rewardedAd: null };
+
 function sendPage(req, res, ctx, page) {
   const head = renderHead({
     siteUrl: req.tenant.siteUrl,
@@ -182,7 +187,7 @@ function sendPage(req, res, ctx, page) {
     activeNav: page.nav,
     hasQuizzes: ctx.hasQuizzes,
     settings: ctx.settings,
-    ads: ctx.ads,
+    ads: page.nav === "quizzes" ? NO_ADS : ctx.ads,
     adsAllowed: ctx.adsAllowed,
     visitId: ctx.visitId,
     bodyHtml: page.bodyHtml,
