@@ -54,6 +54,8 @@
     if (tick) tick.classList.toggle("opacity-0", !on);
   }
 
+  var REDUCED = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
   function fmt(tpl, vars) {
     return tpl.replace(/\{(\w+)\}/g, function (_, k) { return vars[k] != null ? vars[k] : ""; });
   }
@@ -62,9 +64,17 @@
     return Array.prototype.slice.call(questions[i].querySelectorAll("[data-option]"));
   }
 
+  // Restart a one-shot CSS animation class (compositor-only, see input.css).
+  function replay(node, cls) {
+    node.classList.remove(cls);
+    void node.offsetWidth;
+    node.classList.add(cls);
+  }
+
   function show(i) {
     current = i;
     questions.forEach(function (q, k) { q.hidden = k !== i; });
+    replay(questions[i], "qz-in");
     progressLabel.textContent = fmt(L.questionOf, { n: i + 1, total: total });
     progressBar.style.width = ((i + 1) / total) * 100 + "%";
     progressTrack.setAttribute("aria-valuenow", String(i));
@@ -83,6 +93,8 @@
     var opts = optionsOf(current);
     opts.forEach(function (o) { setSelected(o, o === btn); });
     picks[current] = Number(btn.getAttribute("data-index"));
+    var mark = btn.querySelector("[data-mark]");
+    if (mark) replay(mark, "qz-pop");
     nextBtn.disabled = false;
   }
 
@@ -170,30 +182,46 @@
     return dlg;
   }
 
-  // Percentage display: big tier-coloured number, thin progress bar, score line.
+  // Percentage display: 180-degree gauge that fills up, big counting number.
   function buildGauge(pct, tier, score) {
     var text = ["text-red-500", "text-amber-500", "text-sky-500", "text-emerald-500"];
-    var bar = ["bg-red-500", "bg-amber-500", "bg-sky-500", "bg-emerald-500"];
+    var NS = "http://www.w3.org/2000/svg";
+    var arc = Math.PI * 80;
+    var d = "M 20 100 A 80 80 0 0 1 180 100";
     var wrap = el("div", "mx-auto w-full max-w-xs text-center");
-    var num = el("div", "text-7xl font-extrabold leading-none tracking-tight tabular-nums " + (text[tier] || text[0]), "0%");
-    wrap.appendChild(num);
-    var track = el("div", "mt-4 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700");
-    var fill = el("div", "h-full w-0 rounded-full " + (bar[tier] || bar[0]));
-    fill.style.transition = "width 1s cubic-bezier(.22,1,.36,1)";
-    track.appendChild(fill);
-    wrap.appendChild(track);
+    var box = el("div", "relative");
+    var svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 200 108");
+    svg.setAttribute("class", "block w-full");
+    svg.setAttribute("aria-hidden", "true");
+    function path(cls) {
+      var p = document.createElementNS(NS, "path");
+      p.setAttribute("d", d); p.setAttribute("fill", "none"); p.setAttribute("stroke", "currentColor");
+      p.setAttribute("stroke-width", "12"); p.setAttribute("stroke-linecap", "round"); p.setAttribute("class", cls);
+      return p;
+    }
+    svg.appendChild(path("text-slate-200 dark:text-slate-700"));
+    var fill = path(text[tier] || text[0]);
+    fill.setAttribute("stroke-dasharray", String(arc));
+    fill.setAttribute("stroke-dashoffset", String(arc));
+    fill.style.transition = "stroke-dashoffset 1.2s cubic-bezier(.22,1,.36,1)";
+    svg.appendChild(fill);
+    box.appendChild(svg);
+    var num = el("div", "absolute inset-x-0 bottom-0 text-5xl font-extrabold leading-none tracking-tight tabular-nums text-slate-900 dark:text-slate-100", "0%");
+    box.appendChild(num);
+    wrap.appendChild(box);
     wrap.appendChild(el("p", "mt-3 text-sm font-medium text-slate-500 dark:text-slate-400", fmt(L.score, { score: score, total: total })));
 
-    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce || !window.requestAnimationFrame) {
+    var target = arc * (1 - pct / 100);
+    if (REDUCED || !window.requestAnimationFrame) {
       fill.style.transition = "none";
-      fill.style.width = pct + "%";
+      fill.setAttribute("stroke-dashoffset", String(target));
       num.textContent = pct + "%";
     } else {
       requestAnimationFrame(function () {
-        requestAnimationFrame(function () { fill.style.width = pct + "%"; });
+        requestAnimationFrame(function () { fill.setAttribute("stroke-dashoffset", String(target)); });
       });
-      var t0 = null, dur = 1000;
+      var t0 = null, dur = 1200;
       var step = function (ts) {
         if (t0 === null) t0 = ts;
         var k = Math.min(1, (ts - t0) / dur);
@@ -205,8 +233,30 @@
     return wrap;
   }
 
+  // A short burst of small confetti pieces (CSS transform/opacity only,
+  // removed as soon as it has played).
+  function confetti(host) {
+    if (REDUCED) return;
+    var layer = el("div", "pointer-events-none absolute inset-x-0 top-0 h-48 overflow-hidden");
+    layer.setAttribute("aria-hidden", "true");
+    var colors = ["bg-emerald-400", "bg-sky-400", "bg-amber-400", "bg-pink-400", "bg-indigo-400"];
+    for (var i = 0; i < 16; i++) {
+      var piece = el("span", "qz-confetti absolute left-1/2 top-24 block h-2 w-1.5 rounded-sm " + colors[i % colors.length]);
+      var ang = (-Math.PI / 2) + (Math.random() - 0.5) * 2.4;
+      var dist = 70 + Math.random() * 90;
+      piece.style.setProperty("--dx", Math.round(Math.cos(ang) * dist) + "px");
+      piece.style.setProperty("--dy", Math.round(Math.sin(ang) * dist + 60) + "px");
+      piece.style.setProperty("--rot", Math.round((Math.random() - 0.5) * 720) + "deg");
+      piece.style.animationDelay = Math.round(Math.random() * 120) + "ms";
+      layer.appendChild(piece);
+    }
+    host.appendChild(layer);
+    setTimeout(function () { if (layer.parentNode) layer.parentNode.removeChild(layer); }, 1800);
+  }
+
   function showResult() {
     var r = pickResult();
+    var tierIdx = -1;
     stageBox.hidden = true;
     resultBox.innerHTML = "";
 
@@ -214,6 +264,7 @@
       var score = scoreOf();
       var pct = percentOf(score);
       var tier = cfg.results.indexOf(r);
+      tierIdx = tier;
       resultBox.appendChild(buildGauge(pct, tier, score));
     } else {
       resultBox.appendChild(el("p", "text-sm font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-400", L.resultLabel));
@@ -258,7 +309,16 @@
     actions.appendChild(share);
     resultBox.appendChild(actions);
 
+    // Staggered entrance for the result blocks.
+    if (!REDUCED) {
+      Array.prototype.forEach.call(resultBox.children, function (child, k) {
+        if (child.tagName === "DIALOG") return;
+        child.classList.add("qz-rise");
+        child.style.animationDelay = Math.min(k, 6) * 80 + "ms";
+      });
+    }
     resultBox.hidden = false;
+    if (type === "scored" && tierIdx >= 2) { resultBox.classList.add("relative"); confetti(resultBox); }
     resultBox.focus({ preventScroll: true });
     root.scrollIntoView({ behavior: "smooth", block: "start" });
   }

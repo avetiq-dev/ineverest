@@ -15,7 +15,7 @@ function quizScriptVersion() {
 }
 
 const CHOICE_CLASS =
-  "w-full flex items-center gap-3 text-left px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:border-indigo-400 dark:hover:border-indigo-400 transition-colors";
+  "w-full flex items-center gap-3 text-left px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:border-indigo-400 dark:hover:border-indigo-400 active:scale-[0.985] transition duration-150";
 
 // Round check indicator at the start of every answer; filled by quiz.js when selected.
 const CHECK_MARK =
@@ -63,8 +63,7 @@ export async function renderQuiz({ db, tenant, locale, base, ip, country, adsAll
   const partnerHref = promo ? escapeHtml(promo.url) : "";
   const adHtml = promo
     ? `
-      <div class="flex flex-col gap-1">
-        <span class="self-start text-[10px] font-semibold uppercase tracking-widest text-slate-400 dark:text-slate-500">${escapeHtml(labels.ad_placeholder)}</span>
+      <div>
         <a href="${partnerHref}" class="block" rel="sponsored noopener noreferrer" target="_blank">
           ${
             mediaKind(promo.media) === "video"
