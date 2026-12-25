@@ -5,7 +5,11 @@ import { pickAd, renderInContentAd } from "./ads.js";
 import { loadQuizSummaries, quizGrid } from "./quizzes.js";
 
 const CHOICE_CLASS =
-  "w-full text-left px-4 py-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:border-indigo-400 dark:hover:border-indigo-400 transition-colors disabled:cursor-default";
+  "w-full flex items-center gap-3 text-left px-4 py-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:border-indigo-400 dark:hover:border-indigo-400 transition-colors";
+
+// Round check indicator at the start of every answer; filled by quiz.js when selected.
+const CHECK_MARK =
+  '<span data-mark aria-hidden="true" class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 border-slate-400 dark:border-slate-500 text-white transition-colors"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="h-3 w-3 opacity-0"><path d="M4 10.5l4 4 8-9" /></svg></span>';
 
 // Safe inside <script type="application/json">: neutralise "</script" and
 // HTML comment openers.
@@ -48,15 +52,15 @@ export async function renderQuiz({ db, tenant, locale, base, ip, country, adsAll
       const qImage = content.images?.questions?.[i] || "";
       const options = q.options
         .map(
-          (o, k) => `<li><button type="button" data-option data-index="${k}"${type === "personality" ? ` data-result="${sq.options[k].result}"` : ""} class="${CHOICE_CLASS}">${escapeHtml(o.text)}</button></li>`
+          (o, k) => `<li><button type="button" role="radio" aria-checked="false" data-option data-index="${k}"${type === "personality" ? ` data-result="${sq.options[k].result}"` : ""} class="${CHOICE_CLASS}">${CHECK_MARK}<span>${escapeHtml(o.text)}</span></button></li>`
         )
         .join("");
       return `
         <section data-question data-index="${i}"${type === "scored" ? ` data-correct="${sq.correct}"` : ""}${i > 0 ? " hidden" : ""}>
           <h2 class="text-xl font-bold text-slate-900 dark:text-slate-100 mb-4 leading-snug">${escapeHtml(q.text)}</h2>
           ${qImage ? `<img src="${escapeHtml(qImage)}" alt="" decoding="async"${i > 0 ? ' loading="lazy"' : ""} class="mb-4 max-h-80 w-full rounded-lg object-cover" />` : ""}
-          <ul class="flex flex-col gap-2.5">${options}</ul>
-          ${q.explanation ? `<p data-explanation hidden class="mt-4 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHtml(q.explanation)}</p>` : ""}
+          <ul role="radiogroup" aria-label="${escapeHtml(q.text)}" class="flex flex-col gap-2.5">${options}</ul>
+          ${q.explanation ? `<p data-explanation hidden>${escapeHtml(q.explanation)}</p>` : ""}
         </section>`;
     })
     .join("");
@@ -91,7 +95,6 @@ export async function renderQuiz({ db, tenant, locale, base, ip, country, adsAll
         </div>
       </div>
       <div class="mt-6" data-questions>${questions}</div>
-      <p data-feedback aria-live="polite" class="mt-4 text-sm font-semibold min-h-[1.25rem]"></p>
       <div class="mt-4 flex justify-end [&[hidden]]:hidden">
         <button type="button" data-next disabled class="${btn} bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed">${escapeHtml(total === 1 ? ui("quiz_see_result") : ui("quiz_next"))}</button>
       </div>

@@ -1,6 +1,6 @@
 /* Quiz player. The server renders every question (crawlable, no layout
-   shift); this script only drives the flow: answer -> feedback -> next ->
-   result. Scoring uses data attributes rendered by views/quiz.js
+   shift); this script only drives the flow: select answer -> next ->
+   result (scored quizzes also get a per-question review). Scoring uses data attributes rendered by views/quiz.js
    (data-correct on questions, data-result on personality options). */
 (function () {
   var root = document.querySelector("[data-quiz]");
@@ -17,84 +17,77 @@
   var progressTrack = root.querySelector("[data-progress-track]");
   var progressBox = root.querySelector("[data-progress]");
   var questionsBox = root.querySelector("[data-questions]");
-  var feedback = root.querySelector("[data-feedback]");
   var nextBtn = root.querySelector("[data-next]");
   var resultBox = root.querySelector("[data-result]");
   var nextRow = nextBtn.parentNode;
 
   var current = 0;
-  var score = 0;
-  var votes = [];
-  var answered = false;
+  var picks = [];
 
-  var STATE = {
-    correct: ["border-emerald-500", "bg-emerald-50", "dark:bg-emerald-900/30"],
-    wrong: ["border-red-500", "bg-red-50", "dark:bg-red-900/30"],
-    chosen: ["border-indigo-500", "bg-indigo-50", "dark:bg-indigo-900/30"],
-    dim: ["opacity-60"],
-  };
+  // Selecting an answer only marks it (and can be changed); nothing is scored
+  // until the visitor presses Next. Scored quizzes get a per-question review
+  // (with explanations) on the result screen.
+  var SELECTED = ["border-indigo-500", "bg-indigo-50", "dark:bg-indigo-900/30"];
+  var MARK_ON = ["bg-indigo-600", "border-indigo-600"];
+  var MARK_OFF = ["border-slate-400", "dark:border-slate-500"];
   var BASE_BORDER = ["border-slate-300", "dark:border-slate-600"];
 
-  function mark(el, cls) {
-    BASE_BORDER.forEach(function (c) { el.classList.remove(c); });
-    cls.forEach(function (c) { el.classList.add(c); });
+  function setSelected(opt, on) {
+    var mark = opt.querySelector("[data-mark]");
+    var tick = mark && mark.firstElementChild;
+    opt.setAttribute("aria-checked", on ? "true" : "false");
+    if (on) {
+      BASE_BORDER.forEach(function (c) { opt.classList.remove(c); });
+      SELECTED.forEach(function (c) { opt.classList.add(c); });
+    } else {
+      SELECTED.forEach(function (c) { opt.classList.remove(c); });
+      BASE_BORDER.forEach(function (c) { opt.classList.add(c); });
+    }
+    if (mark) {
+      MARK_OFF.forEach(function (c) { mark.classList.toggle(c, !on); });
+      MARK_ON.forEach(function (c) { mark.classList.toggle(c, on); });
+    }
+    if (tick) tick.classList.toggle("opacity-0", !on);
   }
 
   function fmt(tpl, vars) {
     return tpl.replace(/\{(\w+)\}/g, function (_, k) { return vars[k] != null ? vars[k] : ""; });
   }
 
+  function optionsOf(i) {
+    return Array.prototype.slice.call(questions[i].querySelectorAll("[data-option]"));
+  }
+
   function show(i) {
     current = i;
-    answered = false;
     questions.forEach(function (q, k) { q.hidden = k !== i; });
     progressLabel.textContent = fmt(L.questionOf, { n: i + 1, total: total });
     progressBar.style.width = ((i + 1) / total) * 100 + "%";
     progressTrack.setAttribute("aria-valuenow", String(i));
-    feedback.textContent = "";
-    feedback.className = "mt-4 text-sm font-semibold min-h-[1.25rem]";
-    nextBtn.disabled = true;
+    nextBtn.disabled = picks[i] == null;
     nextBtn.textContent = i === total - 1 ? L.seeResult : L.next;
-    var first = questions[i].querySelector("[data-option]");
-    if (first && i > 0) first.focus({ preventScroll: true });
     // Questions can have different heights (images): if the card's top is
     // scrolled out of view, bring it back so the new question is visible.
     if (i > 0 && root.getBoundingClientRect().top < 0) root.scrollIntoView({ block: "start" });
   }
 
-  function answer(btn) {
-    if (answered) return;
-    answered = true;
-    var q = questions[current];
-    var opts = Array.prototype.slice.call(q.querySelectorAll("[data-option]"));
-    opts.forEach(function (o) { o.disabled = true; });
-
-    if (type === "scored") {
-      var correctIdx = Number(q.getAttribute("data-correct"));
-      var chosenIdx = Number(btn.getAttribute("data-index"));
-      var ok = chosenIdx === correctIdx;
-      if (ok) score++;
-      mark(opts[correctIdx], STATE.correct);
-      if (!ok) {
-        mark(btn, STATE.wrong);
-      }
-      opts.forEach(function (o, k) {
-        if (k !== correctIdx && k !== chosenIdx) STATE.dim.forEach(function (c) { o.classList.add(c); });
-      });
-      feedback.textContent = ok ? L.correct : L.wrong;
-      feedback.classList.add(ok ? "text-emerald-600" : "text-red-500");
-      var ex = q.querySelector("[data-explanation]");
-      if (ex) ex.hidden = false;
-    } else {
-      votes.push(Number(btn.getAttribute("data-result")));
-      mark(btn, STATE.chosen);
-      opts.forEach(function (o) { if (o !== btn) STATE.dim.forEach(function (c) { o.classList.add(c); }); });
-    }
+  function select(btn) {
+    var opts = optionsOf(current);
+    opts.forEach(function (o) { setSelected(o, o === btn); });
+    picks[current] = Number(btn.getAttribute("data-index"));
     nextBtn.disabled = false;
-    nextBtn.focus({ preventScroll: true });
+  }
+
+  function scoreOf() {
+    var n = 0;
+    questions.forEach(function (q, i) {
+      if (picks[i] === Number(q.getAttribute("data-correct"))) n++;
+    });
+    return n;
   }
 
   function pickResult() {
+    var score = scoreOf();
     if (type === "scored") {
       var best = null;
       cfg.results.forEach(function (r) {
@@ -103,7 +96,10 @@
       return best || cfg.results[0];
     }
     var counts = cfg.results.map(function () { return 0; });
-    votes.forEach(function (v) { counts[v]++; });
+    questions.forEach(function (q, i) {
+      var opt = optionsOf(i)[picks[i]];
+      if (opt) counts[Number(opt.getAttribute("data-result"))]++;
+    });
     var top = 0;
     counts.forEach(function (c, k) { if (c > counts[top]) top = k; });
     return cfg.results[top];
@@ -116,16 +112,44 @@
     return e;
   }
 
+  // Per-question review for scored quizzes: your answer, the correct one, explanation.
+  function buildReview() {
+    var wrap = el("ol", "mt-8 flex flex-col gap-4 text-left");
+    questions.forEach(function (q, i) {
+      var correctIdx = Number(q.getAttribute("data-correct"));
+      var ok = picks[i] === correctIdx;
+      var item = el("li", "rounded-xl border p-4 " + (ok
+        ? "border-emerald-300 bg-emerald-50 dark:border-emerald-700 dark:bg-emerald-900/20"
+        : "border-red-300 bg-red-50 dark:border-red-700 dark:bg-red-900/20"));
+      item.appendChild(el("p", "text-xs font-bold uppercase tracking-wide " + (ok ? "text-emerald-700 dark:text-emerald-400" : "text-red-600 dark:text-red-400"), (ok ? "✓ " + L.correct : "✗ " + L.wrong)));
+      item.appendChild(el("p", "mt-1 font-semibold text-slate-900 dark:text-slate-100", fmt(L.questionOf, { n: i + 1, total: total }) + " — " + q.querySelector("h2").textContent));
+      var opts = optionsOf(i);
+      var ul = el("ul", "mt-2 flex flex-col gap-1 text-sm");
+      opts.forEach(function (o, k) {
+        var isCorrect = k === correctIdx;
+        var isPick = k === picks[i];
+        if (!isCorrect && !isPick) return;
+        var mark = isCorrect ? "✓ " : "✗ ";
+        var cls = isCorrect ? "text-emerald-800 dark:text-emerald-300 font-medium" : "text-red-700 dark:text-red-300 line-through";
+        ul.appendChild(el("li", cls, mark + o.textContent.trim()));
+      });
+      item.appendChild(ul);
+      var ex = q.querySelector("[data-explanation]");
+      if (ex) item.appendChild(el("p", "mt-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed", ex.textContent));
+      wrap.appendChild(item);
+    });
+    return wrap;
+  }
+
   function showResult() {
     var r = pickResult();
     progressBox.hidden = true;
     questionsBox.hidden = true;
-    feedback.hidden = true;
     nextRow.hidden = true;
     resultBox.innerHTML = "";
 
     if (type === "scored") {
-      resultBox.appendChild(el("p", "text-sm font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-400", fmt(L.score, { score: score, total: total })));
+      resultBox.appendChild(el("p", "text-sm font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-400", fmt(L.score, { score: scoreOf(), total: total })));
     } else {
       resultBox.appendChild(el("p", "text-sm font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-400", L.resultLabel));
     }
@@ -155,27 +179,21 @@
     actions.appendChild(share);
     resultBox.appendChild(actions);
 
+    if (type === "scored") resultBox.appendChild(buildReview());
+
     resultBox.hidden = false;
     resultBox.focus({ preventScroll: true });
     root.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function restart() {
-    score = 0;
-    votes = [];
-    questions.forEach(function (q) {
-      var ex = q.querySelector("[data-explanation]");
-      if (ex) ex.hidden = true;
-      q.querySelectorAll("[data-option]").forEach(function (o) {
-        o.disabled = false;
-        o.classList.remove.apply(o.classList, STATE.correct.concat(STATE.wrong, STATE.chosen, STATE.dim));
-        BASE_BORDER.forEach(function (c) { o.classList.add(c); });
-      });
+    picks = [];
+    questions.forEach(function (q, i) {
+      optionsOf(i).forEach(function (o) { setSelected(o, false); });
     });
     resultBox.hidden = true;
     progressBox.hidden = false;
     questionsBox.hidden = false;
-    feedback.hidden = false;
     nextRow.hidden = false;
     show(0);
     root.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -183,7 +201,7 @@
 
   root.addEventListener("click", function (e) {
     var opt = e.target.closest("[data-option]");
-    if (opt && root.contains(opt)) answer(opt);
+    if (opt && root.contains(opt)) select(opt);
   });
   nextBtn.addEventListener("click", function () {
     if (nextBtn.disabled) return;
