@@ -130,7 +130,7 @@ export function emptyQuizContent(type, locales) {
     questions: [{ correct: type === "scored" ? 0 : null, options: [{ result: type === "scored" ? null : 0 }, { result: type === "scored" ? null : 1 }] }],
     results: Array.from({ length: resultCount }, (_, j) => ({ minPercent: type === "scored" ? TIER_PERCENTS[j] : null })),
   };
-  const content = { images: { cover: "", questions: [""] }, structure };
+  const content = { images: { cover: "", questions: [""] }, structure, promo: { adId: "" } };
   for (const l of locales) {
     content[l] = {
       title: "",
@@ -147,6 +147,7 @@ export function emptyQuizContent(type, locales) {
 export function hydrateQuizContent(raw, type, locales) {
   const content = parseJson(raw, null) ?? emptyQuizContent(type, locales);
   const qs = content.structure.questions;
+  content.promo = { adId: content.promo?.adId ?? "" };
   content.images = { cover: "", ...(content.images ?? {}) };
   content.images.questions = qs.map((_, i) => content.images.questions?.[i] ?? "");
   if (type === "scored") {

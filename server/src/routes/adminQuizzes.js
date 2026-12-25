@@ -117,6 +117,11 @@ async function parseQuizBody(req) {
   const badImage = [clean.images.cover, ...clean.images.questions].find((u) => u && !isLocalUploadPath(u));
   if (badImage) return { error: `Images must be uploaded files, not URLs: ${badImage}` };
 
+  if (clean.promo.adId) {
+    const [adRows] = await req.db.query("SELECT id FROM Ad WHERE id = ? LIMIT 1", [clean.promo.adId]);
+    if (!adRows[0]) return { error: "Unknown result ad" };
+  }
+
   const isPublished = !!published;
   if (isPublished && completeLocales(clean, req.tenant.locales).length === 0) {
     return { error: "To publish, fill in the title, all questions, all answers and all results in at least one language" };

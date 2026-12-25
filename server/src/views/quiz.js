@@ -4,6 +4,8 @@ import { t } from "../lib/i18n.js";
 import { escapeHtml, truncate } from "./util.js";
 import { pickQuizLocale, completeLocales } from "../lib/quiz.js";
 import { pickAd, renderInContentAd } from "./ads.js";
+import { isBlacklistedIp } from "../lib/geo.js";
+import { withCountryUrl } from "../lib/adSelect.js";
 
 // Cache-bust /quiz.js (served with a 1h max-age) so a changed player script
 // never runs against newer server-rendered markup.
@@ -26,6 +28,14 @@ const CHECK_MARK =
 // HTML comment openers.
 function jsonForScript(obj) {
   return JSON.stringify(obj).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+}
+
+async function pickResultAd(db, ip, country, pinnedId) {
+  if (pinnedId && !(await isBlacklistedIp(db, ip))) {
+    const [rows] = await db.query("SELECT * FROM Ad WHERE id = ? AND active = 1 LIMIT 1", [pinnedId]);
+    if (rows[0]) return withCountryUrl(rows[0], country);
+  }
+  return pickAd(db, ip, "in_content", "banner_wide", country);
 }
 
 export async function renderQuiz({ db, tenant, locale, base, ip, country, adsAllowed, labels, slug, quizCategoriesById }) {
@@ -58,7 +68,9 @@ export async function renderQuiz({ db, tenant, locale, base, ip, country, adsAll
   const ui = (k) => t(contentLocale, k, dl);
 
   // One ad per quiz view, shown on the result screen under the tier's CTA.
-  const ad = adsAllowed ? await pickAd(db, ip, "in_content", "banner_wide", country) : null;
+  // A quiz can pin a specific (e.g. topic-matching partner) ad; otherwise, or
+  // when it is inactive/removed or the visitor is blacklisted, a random one.
+  const ad = adsAllowed ? await pickResultAd(db, ip, country, content.promo?.adId) : null;
   const adHtml = ad ? renderInContentAd(ad, locale, labels) : "";
 
   const questions = loc.questions

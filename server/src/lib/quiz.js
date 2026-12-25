@@ -3,6 +3,8 @@
 //
 // Quiz.content JSON:
 //   images: { cover, questions: [path|""] }   <- shared by all languages
+//   promo: { adId }                       <- optional Ad shown on the result
+//                                            screen (else a random in_content ad)
 //   structure: {                          <- language-neutral scoring data
 //     questions: [{ correct, options: [{ result }] }],
 //     results:   [{ minPercent }]
@@ -98,6 +100,7 @@ export function normalizeQuizContent(type, content, locales) {
       questions: structure.questions.map((_, i) => img(content.images?.questions?.[i])),
     },
     structure,
+    promo: { adId: text(content.promo?.adId, 64) },
   };
   for (const l of locales) {
     const src = content[l] && typeof content[l] === "object" ? content[l] : {};

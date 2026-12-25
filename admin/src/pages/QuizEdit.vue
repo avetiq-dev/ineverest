@@ -26,6 +26,8 @@ const activeLocale = ref(locales[0]);
 const error = ref("");
 const saving = ref(false);
 const uploadingKey = ref("");
+const ads = ref([]);
+const selectedAd = computed(() => ads.value.find((a) => a.id === content.promo?.adId) ?? null);
 const loading = ref(!!quizId.value);
 
 const isScored = computed(() => type.value === "scored");
@@ -44,6 +46,7 @@ function replaceContent(next) {
 
 onMounted(async () => {
   categories.value = await api.getQuizCategories();
+  api.getAds().then((rows) => (ads.value = rows.filter((a) => a.active && a.aspectRatio === "banner_wide"))).catch(() => {});
   if (quizId.value) {
     try {
       const q = await api.getQuiz(quizId.value);
@@ -75,6 +78,7 @@ function changeType(next) {
   const cover = content.images?.cover ?? "";
   const fresh = emptyQuizContent(next, locales);
   fresh.images.cover = cover;
+  fresh.promo = { adId: content.promo?.adId ?? "" };
   replaceContent(fresh);
 }
 
@@ -255,6 +259,21 @@ const inputCls = "border border-slate-300 rounded-md px-2 py-1.5 text-sm w-full"
           <p class="text-xs text-slate-400 mt-1">Shown on quiz cards and as the social preview image. Wide images (16:10) work best.</p>
         </div>
         <ArticleImage :src="content.images?.cover" alt="Cover preview" aspect="aspect-[16/10]" />
+      </div>
+
+      <!-- Result ad -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 grid grid-cols-1 md:grid-cols-[2fr_1fr] gap-4 items-start">
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-medium text-slate-600">Partner ad on the result screen</label>
+          <select :class="inputCls" v-model="content.promo.adId">
+            <option value="">Random in-content ad (default)</option>
+            <option v-for="a in ads" :key="a.id" :value="a.id">
+              #{{ a.id.slice(0, 4) }} · {{ a.category }} · {{ a.countries.length ? a.countries.join(", ") : "all countries" }} · {{ a.partnerUrl.replace(/^https?:\/\//, "").slice(0, 40) }}
+            </option>
+          </select>
+          <p class="text-xs text-slate-400 mt-1">Pick a wide-banner ad that matches the quiz topic (e.g. a betting partner for a football quiz). It is shown under the tier's call-to-action; clicks are tracked like any other ad. Falls back to a random ad if the pinned one is inactive.</p>
+        </div>
+        <img v-if="selectedAd" :src="selectedAd.imageUrl" alt="Ad preview" class="w-full rounded-lg bg-slate-100 object-contain" />
       </div>
 
       <!-- Language tabs -->
