@@ -221,9 +221,6 @@
     }
 
     var actions = el("div", "mt-6 flex flex-wrap items-center justify-center gap-3");
-    var again = el("button", "inline-flex items-center justify-center rounded-lg px-5 py-2.5 text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors", L.restart);
-    again.type = "button";
-    again.addEventListener("click", restart);
     var share = el("button", "inline-flex items-center justify-center rounded-lg px-5 py-2.5 text-sm font-semibold border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors", L.copyLink);
     share.type = "button";
     share.addEventListener("click", function () {
@@ -239,7 +236,6 @@
         });
       }
     });
-    actions.appendChild(again);
     if (type === "scored") {
       var dlg = buildDetailsDialog();
       var details = el("button", "inline-flex items-center justify-center rounded-lg px-5 py-2.5 text-sm font-semibold border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors", L.details);
