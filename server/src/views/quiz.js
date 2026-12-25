@@ -4,7 +4,6 @@ import { t } from "../lib/i18n.js";
 import { escapeHtml, truncate } from "./util.js";
 import { pickQuizLocale, completeLocales } from "../lib/quiz.js";
 import { pickAd, renderInContentAd } from "./ads.js";
-import { loadQuizSummaries, quizGrid } from "./quizzes.js";
 
 // Cache-bust /quiz.js (served with a 1h max-age) so a changed player script
 // never runs against newer server-rendered markup.
@@ -150,13 +149,6 @@ export async function renderQuiz({ db, tenant, locale, base, ip, country, adsAll
 
   const parts = [quizBlock];
 
-  // Internal linking: other quizzes (same category first).
-  const others = (await loadQuizSummaries(db, tenant, locale, { excludeId: row.id })).sort(
-    (a, b) => Number(b.categoryId === row.categoryId) - Number(a.categoryId === row.categoryId)
-  );
-  if (others.length) {
-    parts.push(`<aside class="mt-12"><h2 class="text-xl font-bold text-slate-900 dark:text-slate-100 mb-4">${escapeHtml(t(locale, "quiz_more", dl))}</h2>${quizGrid({ locale, tenant, base, quizzes: others.slice(0, 6), quizCategoriesById }).replace("lg:grid-cols-3", "lg:grid-cols-2")}</aside>`);
-  }
   parts.push(`<div class="mt-8"><a href="${base}/quizzes" class="text-indigo-600 dark:text-indigo-400 font-medium hover:underline">&larr; ${escapeHtml(t(locale, "nav_quizzes", dl))}</a></div>`);
 
   const pageUrl = `${tenant.siteUrl}/${contentLocale}/quiz/${slug}`;
