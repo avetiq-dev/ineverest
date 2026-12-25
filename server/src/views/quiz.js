@@ -98,6 +98,8 @@ export async function renderQuiz({ db, tenant, locale, base, ip, country, adsAll
       restart: ui("quiz_restart"),
       resultLabel: ui("quiz_result_label"),
       answersTitle: ui("quiz_answers_title"),
+      details: ui("quiz_details"),
+      close: ui("quiz_close"),
       copyLink: t(contentLocale, "share_copy_link", dl),
       copied: t(contentLocale, "share_copied", dl),
     },
